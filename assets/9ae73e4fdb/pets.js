@@ -230,6 +230,7 @@ const co = $('#cOwn'); if (co) co.textContent = own;
 document.documentElement.toggleAttribute('data-pnew', !owned.size);  // primer paso (el HTML lo pone antes de pintar, sin saltos)
 dirtyUI();
 if (plan) plan.refresh(); else planTabs();  // sin el mapa montado, las pestañas igual llevan la cuenta (y la facción)
+shop();   // la Tienda, si está a la vista (si no, se arma al abrirla)
 }
 function refresh(id) { paint(id); counts(); if (id === presaId) presaLabel(); }
 function refreshAll() { for (const id of CARD.keys()) paint(id); counts(); presaLabel(); if (dlg.open && cur) renderFicha(BY.get(cur), true); }
@@ -281,7 +282,7 @@ filUI();
 $('#limpiar').addEventListener('click', () => {
 Object.assign(F, { ver: '', genus: '', reg: '', esq: false }); setQ(''); qIn.value = ''; selG.value = ''; selR.value = ''; apply();
 });
-registerKey({ key: 'f', label: 'Pets: buscar en el álbum', run: () => { go('#album'); qIn.focus(); qIn.select(); } });
+registerKey({ key: 'f', label: 'Pets: buscar en el álbum (en la Tienda, en la tienda)', run: () => { const b = H.dataset.ptab === 'tienda' ? tq : (go('#album'), qIn); b.focus(); b.select(); } });
 /* ---------- tilt holográfico (solo puntero fino) ---------- */
 if (mq('(hover:hover) and (pointer:fine)') && !RM) {
 let tc = null, raf = 0, ev;
@@ -529,13 +530,57 @@ grip.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.ma
 const end = () => { if (y0 == null) return; y0 = null; dlg.style.transition = ''; if (dy > 110) dlg.close(); else dlg.style.transform = ''; };
 grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
 }
+/* ---------- Tienda: qué comprar en el Mercader de la Nube Negra (stock nuevo cada hora; puede traer cualquier pet que no sea Especial) ---------- */
+const TD = [
+{ k: 'si', t: 'Comprala sí o sí', ic: () => 'c-cofre', c: () => 'var(--c-cofre)', line: () => 'Ningún monstruo la suelta.' },
+{ k: 'jefe', t: 'Conviene', ic: () => 'c-dboss', c: () => 'var(--c-dboss)', line: () => 'Solo jefes o mazmorras.' },
+{ k: 'grieta', t: 'Si te sobra kinah', ic: () => 'c-grieta', c: () => `var(--c-${D.fac[FAC].rc})`, line: () => `Sale en la Grieta (${PLACE(D.fac[FAC].riftName)}) o en mazmorra.`, fold: 1 },
+{ k: 'mapa', t: 'No hace falta', ic: () => 'c-mapa', c: () => 'var(--niebla)', line: () => 'Sale en tu mapa: farmeala.', q: 1 },
+{ k: 'esp', t: 'No sale en este mercader', ic: () => 'g-special', c: () => 'var(--niebla)', line: () => 'Es Especial: no la trae.', q: 1 },
+];
+const LAST = [D.meta.dataDate, ...ALL.map(p => p.createdAt)].filter(Boolean).sort().at(-1);   // lo más nuevo que conocen los datos
+const tdOf = p => p.genusKey === 'special' ? 'esp' : !inF(p) ? 'mapa' : p.cat === 'cofre' ? 'si' : /^(worldboss|dboss|dungeon)$/.test(p.cat) ? 'jefe' : 'grieta';
+const tq = $('#tq'), tdL = $('#tdL');
+let TN = null;   // id -> <a> de la pet: se arman una vez y se mueven entre grupos (no se re-piden los retratos)
+function shop() {
+if (document.documentElement.dataset.ptab !== 'tienda') return;   // H se declara más abajo (pestañas) y counts() llama acá
+if (!TN) {
+TN = new Map(ALL.map(p => { const a = document.createElement('a'); a.className = 'tn'; a.href = '#pet-' + p.id; a.dataset.id = p.id;
+a.innerHTML = `<span class="pl tn-i" data-g="${p.genusKey}"><img src="${imgUrl(p.id, 128)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span><span class="tn-n"></span><small class="tn-o">La tenés</small>`;
+return [p.id, a]; }));
+tdL.innerHTML = TD.map(g => g.fold ? `<details class="td-s" data-td="${g.k}"><summary class="td-sh"><svg aria-hidden="true"><use href=""/></svg><h3 id="td-${g.k}">${g.t} <span></span></h3><i class="td-ver" aria-hidden="true"></i><span class="td-d"></span></summary><div class="td-g"></div></details>`
+: `<section class="td-s" data-td="${g.k}" aria-labelledby="td-${g.k}"><div class="td-sh"><svg aria-hidden="true"><use href=""/></svg><h3 id="td-${g.k}">${g.t} <span></span></h3><span class="td-d"></span></div><div class="td-g"></div></section>`).join('') +
+'<p class="td-none" id="tdNone" hidden></p>';
+}
+const t = norm(tq.value.trim()).split(/\s+/).filter(Boolean);
+const by = fz => p => t.every(w => p.nm.includes(w) || (fz && w.length > 3 && p.nm.split(' ').some(x => osa(w, x) < 2 || osa(w, x.slice(0, w.length)) < 2)));
+let pick = t.length ? ALL.filter(by(false)) : ALL.filter(p => !owned.has(p.id) && !TD.find(g => g.k === tdOf(p)).q);
+if (t.length && !pick.length) pick = ALL.filter(by(true));
+const coll = new Intl.Collator('es', { sensitivity: 'base' });
+for (const g of TD) {
+const s = $(`[data-td="${g.k}"]`, tdL), l = pick.filter(p => tdOf(p) === g.k).sort((a, b) => coll.compare(PN(a), PN(b)));
+s.style.setProperty('--c', g.c()); $('use', s).setAttribute('href', '#' + g.ic()); $('.td-d', s).textContent = g.line();
+$('h3 span', s).textContent = t.length ? '' : l.length;
+$('.td-g', s).replaceChildren(...l.map(p => { const a = TN.get(p.id), o = owned.has(p.id); $('.tn-n', a).textContent = PN(p); a.classList.toggle('own', o); a.setAttribute('aria-label', PN(p) + (o ? ', la tenés' : '')); return a; }));
+s.hidden = !l.length;
+if (g.fold) s.open = t.length > 0 || s.dataset.o === '1';   // buscando se abre solo; si no, como lo dejaste
+}
+const none = $('#tdNone');
+none.hidden = !!pick.length;
+none.textContent = t.length ? `No está en la lista. Si es nueva (de después del ${fecha(LAST)}), comprala; si no, probá con el nombre en el otro idioma.` : 'Ya tenés todas las que valen la pena.';
+$('#tdC').innerHTML = owned.size ? '' : '<button type="button" class="linkbtn" data-col="quick">Marcá las que tenés</button> y se van de la lista.';
+}
+tq.addEventListener('input', shop);
+tdL.addEventListener('toggle', e => { if (!tq.value.trim()) e.target.dataset.o = e.target.open ? '1' : ''; }, true);
+tq.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tq.blur(); $('.td-s:not([hidden]) .tn', tdL)?.focus(); } });
 /* ---------- pestañas: Álbum, Mapa, Colección, Guía (una a la vez; el hash elige, el script inline la pone antes de pintar) ---------- */
 const ptabs = $('#ptabs'), TABS = $$('[role=tab]', ptabs), H = document.documentElement;
 const DEF = H.classList.contains('mini') ? 'mapa' : 'album';   // la ventanita abre en el Mapa: lo que se usa mientras jugás
-const tabOf = h => { const m = /^#(album|mapa|coleccion|bak|genus)/.exec(h); return m && (m[1] === 'bak' ? 'coleccion' : m[1]); };
+const tabOf = h => { const m = /^#(album|mapa|tienda|coleccion|bak|genus)/.exec(h); return m && (m[1] === 'bak' ? 'coleccion' : m[1]); };
 function tab(t) {
 H.dataset.ptab = t;
 for (const b of TABS) { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
+shop();
 }
 function go(h, replace) {
 const t = tabOf(h); if (!t) return;

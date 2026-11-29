@@ -50,7 +50,7 @@ return { total: Object.values(p).reduce((a, b) => a + b, 0), parts: p };
 export const OFFBAR = new Set(['11260000', '12260000', '13260000', '14260000', '15240000', '16200000', '17240000', '18200000']);
 const inBar = s => !!s?.acquired && (s.category === 'Passive' || !!s.equipped || OFFBAR.has(String(s.id)));
 export const useful = (s, x) => inBar(s) && (s.category === 'Passive' ? s.level : x?.base ?? s.level) > 1;
-export const NORMAL_CAP = 14, BASE_CAP = 10, DAE_CAP = 4, STIG_CAP = 20;
+export const BASE_CAP = 10, DAE_CAP = 4, STIG_CAP = 20;
 export const SPEC = { Active: [8, 12, 16], Dp: [5, 10, 15, 20] };
 export const SPEC_PICK = [8, 12, 20], SPEC_MIN = 10, SPEC_FREE = 0.5;
 export function specRecs(specs, kind, id, level) {
@@ -82,13 +82,10 @@ x.src.push({ name: it.name, n: k.level || 0, arc: a });
 for (const s of d.skills || []) { const x = get(s.id); x.base = Math.max(0, (s.level || 0) - x.dae - x.gear - x.arc); }
 return out;
 }
-export function skillHint(s, x) {
-if (s.category === 'Dp') return !s.equipped ? '' : s.level >= STIG_CAP ? 'Al tope: 20' : `Con Fragmentos de Estigma hasta 20 (${STIG_CAP - (s.level || 0) > 1 ? 'te faltan' : 'te falta'} ${STIG_CAP - (s.level || 0)})`;
-if (!x) return '';
-if (x.base < BASE_CAP) return `Base ${x.base} de ${BASE_CAP} con puntos de skill: se puede hasta +${BASE_CAP - x.base}`;
-if (x.dae < x.daeMax) return `${x.daeMax - x.dae} con Daevanion: ${[...new Set(x.daeMiss)].join(', ')}`;
-return 'Lo que sigue sale de líneas de Arcana y de equipo';
-}
+export const skillGoal = (top, s) => {
+const t = s.category !== 'Dp' ? top?.get(String(s.id)) : top?.stig?.length && [...top.stig, ...(top.stigAlt || [])].find(x => String(x.id) === String(s.id))?.lvl;
+return t ? Math.round(t) : undefined;
+};
 export const topLevels = (T, k) => {
 const own = T?.[k]?.skills?.length, src = own ? T[k] : T?.all;
 const m = new Map((src?.skills || []).map(s => [String(s.id), s.lvl]));
