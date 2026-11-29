@@ -617,7 +617,7 @@ const spHtml = s => {
 const R = specRecs(SP, k, String(s.id), s.level);
 if (!R?.list.length) return '';
 spN ||= R.n;
-return `<details class="sk-sp"><summary>Mejoras: ${R.on ? `${R.on} de ${R.list.length} disponibles` : `con la skill en ${R.list[0].at}`}</summary><ul>${R.list.map(o =>
+return `<details class="sk-sp"><summary>Mejoras: ${R.on ? `${R.on} de ${R.list.length} disponibles` : `ninguna todavía (la primera, en Nv ${R.list[0].at})`}</summary><ul>${R.list.map(o =>
 `<li${o.on ? '' : ' class="no"'}><span>${o.on ? '' : 'a '}Nv ${o.at}</span> <span>${esc(gname(o))}</span> <span>${o.free ? 'a gusto · ' : ''}${o.k}/${o.of}</span></li>`).join('')}</ul></details>`;
 };
 const row = s => {
@@ -629,15 +629,16 @@ ${img(s.icon, 40, 'sk-ic')}<span class="sk-n"><b>${esc(gname(nm))}</b>${gameLang
 <span class="sk-bar${done ? ' ok' : ''}" role="img" aria-label="${esc(desc)}" data-parts="${stig ? s.level : [x.base, x.dae, x.gear, x.arc].join(',')}"><i style="--w:${(s.level / max * 100).toFixed(2)}%"></i>${g ? `<b class="sk-tl" style="--p:${(Math.min(g, max) / max).toFixed(4)}" aria-hidden="true">${g}</b>` : ''}</span>
 <b class="sk-lv">${done ? '<span class="sk-ck" aria-hidden="true">✓</span>' : ''}${s.level || '—'}${g && !done ? `<span class="sk-to" aria-hidden="true">→ ${g}</span>` : ''}</b>${!use(s) && !stig ? '<small class="sk-h">no la usás</small>' : ''}${sp}</li>`;
 };
-const act = sk.filter(s => s.category === 'Active'), pas = sk.filter(s => s.category === 'Passive'), sti = sk.filter(s => s.category === 'Dp' && s.level > 0);
+const rk = s => { const g = goal.get(s.id); return !g ? 1 : s.level < g ? 0 : 2; }, ord = l => l.map((s, i) => [s, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(x => x[0]);
+const act = ord(sk.filter(s => s.category === 'Active')), pas = ord(sk.filter(s => s.category === 'Passive')), sti = ord(sk.filter(s => s.category === 'Dp' && s.level > 0).sort((a, b) => b.level - a.level));
 const off = act.filter(s => !use(s)), actHtml = act.filter(use).map(row).join('');   // antes del «Cómo leer»: cuenta spN
-return `<section class="pj-sec sk-w" aria-labelledby="sk-h"><h3 id="sk-h" class="pj-h">Skills${gl('skills')} <small>${anyGoal ? `tu nivel y hasta dónde la suben los mejores ${top.cls ? 'de tu clase (no hay muestra de tu build)' : 'de tu build'}` : 'tu nivel'}</small></h3>
+return `<section class="pj-sec sk-w" aria-labelledby="sk-h"><h3 id="sk-h" class="pj-h">Skills${gl('skills')} <small${top.cls && anyGoal ? ' class="cls"' : ''}>${anyGoal ? `tu nivel y hasta dónde la suben los mejores ${top.cls ? 'de tu clase (no hay muestra de tu build)' : 'de tu build'}` : 'tu nivel'}</small></h3>
 <div class="sk-top"><p class="sk-can">${sub.size ? `<button type="button" class="linkbtn" data-skf="sub" aria-pressed="false"><b>${sub.size}</b> por subir</button><button type="button" class="linkbtn sk-all" data-skx hidden>Ver todas</button>` : ''}</p><details class="sk-how"><summary>Cómo leer</summary>
 <ul class="sk-k"><li><i></i>Tu nivel</li>${anyGoal ? `<li class="s-tl"><i></i>El número: hasta dónde la suben los mejores ${top.cls ? 'de toda la clase (no hay muestra de tu build)' : 'de tu build'}</li><li class="s-ok"><i></i>Ya llegaste ✓</li>` : ''}</ul>
 ${spN ? `<p class="pj-note">Mejoras recomendadas = las que más eligen ${spN} builds de la comunidad, de tu tipo de build o de todas si hay pocas; la ficha oficial no dice cuáles elegiste.</p>` : ''}</details></div>
 <div class="sk-gp"><h4 class="pj-h4">Activas</h4><ul class="sk-l">${actHtml}</ul></div>
 <div class="sk-gp"><h4 class="pj-h4">Pasivas</h4><ul class="sk-l">${pas.map(row).join('')}</ul></div>
-${sti.length ? `<div class="sk-gp"><h4 class="pj-h4">Estigmas${gl('stig')} <small>solo con Fragmentos de Estigma, tope ${STIG_CAP}</small></h4><ul class="sk-l sk-sti">${sti.sort((a, b) => b.level - a.level).map(row).join('')}</ul></div>` : ''}
+${sti.length ? `<div class="sk-gp"><h4 class="pj-h4">Estigmas${gl('stig')} <small>solo con Fragmentos de Estigma, tope ${STIG_CAP}</small></h4><ul class="sk-l sk-sti">${sti.map(row).join('')}</ul></div>` : ''}
 ${off.length ? `<details class="sk-gp sk-off"><summary>${off.length} que no usás</summary><ul class="sk-l">${off.map(row).join('')}</ul></details>` : ''}</section>`;
 }
 function skFilter(b) {

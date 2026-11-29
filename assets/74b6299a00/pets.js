@@ -532,11 +532,11 @@ grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', 
 }
 /* ---------- Tienda: qué comprar en el Mercader de la Nube Negra (stock nuevo cada hora; puede traer cualquier pet que no sea Especial) ---------- */
 const TD = [
-{ k: 'si', t: 'Comprala sí o sí', ic: () => 'c-cofre', c: () => 'var(--c-cofre)', line: () => 'Ningún monstruo la suelta.' },
+{ k: 'si', t: 'Comprala sí o sí', ic: () => 'c-cofre', c: () => 'var(--c-cofre)', line: () => 'Ningún monstruo la suelta: solo cofres o tienda.' },
 { k: 'jefe', t: 'Conviene', ic: () => 'c-dboss', c: () => 'var(--c-dboss)', line: () => 'Solo jefes o mazmorras.' },
-{ k: 'grieta', t: 'Si te sobra kinah', ic: () => 'c-grieta', c: () => `var(--c-${D.fac[FAC].rc})`, line: () => `Sale en la Grieta (${PLACE(D.fac[FAC].riftName)}) o en mazmorra.`, fold: 1 },
+{ k: 'grieta', t: 'Si te sobra kinah', ic: () => 'c-grieta', c: () => `var(--c-${D.fac[FAC].rc})`, line: () => `Sale en la Grieta (${PLACE(D.fac[FAC].riftName)}); algunas, también en mazmorra.`, fold: 1 },
 { k: 'mapa', t: 'No hace falta', ic: () => 'c-mapa', c: () => 'var(--niebla)', line: () => 'Sale en tu mapa: farmeala.', q: 1 },
-{ k: 'esp', t: 'No sale en este mercader', ic: () => 'g-special', c: () => 'var(--niebla)', line: () => 'Es Especial: no la trae.', q: 1 },
+{ k: 'esp', t: 'No sale en este mercader', ic: () => 'g-special', c: () => 'var(--niebla)', line: () => 'Es Especial (paga o de evento): no la trae.', q: 1 },
 ];
 const LAST = [D.meta.dataDate, ...ALL.map(p => p.createdAt)].filter(Boolean).sort().at(-1);   // lo más nuevo que conocen los datos
 const tdOf = p => p.genusKey === 'special' ? 'esp' : !inF(p) ? 'mapa' : p.cat === 'cofre' ? 'si' : /^(worldboss|dboss|dungeon)$/.test(p.cat) ? 'jefe' : 'grieta';
