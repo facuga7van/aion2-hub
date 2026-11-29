@@ -546,7 +546,7 @@ function shop() {
 if (document.documentElement.dataset.ptab !== 'tienda') return;   // H se declara más abajo (pestañas) y counts() llama acá
 if (!TN) {
 TN = new Map(ALL.map(p => { const a = document.createElement('a'); a.className = 'tn'; a.href = '#pet-' + p.id; a.dataset.id = p.id;
-a.innerHTML = `<span class="pl tn-i" data-g="${p.genusKey}"><img src="${imgUrl(p.id, 128)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span><span class="tn-n"></span><small class="tn-o">La tenés</small>`;
+a.innerHTML = `<span class="pl tn-i" data-g="${p.genusKey}"><img src="${imgUrl(p.id, 128)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span><span class="tn-n"></span><small class="tn-o"></small>`;
 return [p.id, a]; }));
 tdL.innerHTML = TD.map(g => g.fold ? `<details class="td-s" data-td="${g.k}"><summary class="td-sh"><svg aria-hidden="true"><use href=""/></svg><h3 id="td-${g.k}">${g.t} <span></span></h3><i class="td-ver" aria-hidden="true"></i><span class="td-d"></span></summary><div class="td-g"></div></details>`
 : `<section class="td-s" data-td="${g.k}" aria-labelledby="td-${g.k}"><div class="td-sh"><svg aria-hidden="true"><use href=""/></svg><h3 id="td-${g.k}">${g.t} <span></span></h3><span class="td-d"></span></div><div class="td-g"></div></section>`).join('') +
@@ -554,20 +554,25 @@ tdL.innerHTML = TD.map(g => g.fold ? `<details class="td-s" data-td="${g.k}"><su
 }
 const t = norm(tq.value.trim()).split(/\s+/).filter(Boolean);
 const by = fz => p => t.every(w => p.nm.includes(w) || (fz && w.length > 3 && p.nm.split(' ').some(x => osa(w, x) < 2 || osa(w, x.slice(0, w.length)) < 2)));
-let pick = t.length ? ALL.filter(by(false)) : ALL.filter(p => !owned.has(p.id) && !TD.find(g => g.k === tdOf(p)).q);
+let pick = t.length ? ALL.filter(by(false)) : ALL.filter(p => !isMax(p.id) && !TD.find(g => g.k === tdOf(p)).q);
 if (t.length && !pick.length) pick = ALL.filter(by(true));
 const coll = new Intl.Collator('es', { sensitivity: 'base' });
 for (const g of TD) {
 const s = $(`[data-td="${g.k}"]`, tdL), l = pick.filter(p => tdOf(p) === g.k).sort((a, b) => coll.compare(PN(a), PN(b)));
 s.style.setProperty('--c', g.c()); $('use', s).setAttribute('href', '#' + g.ic()); $('.td-d', s).textContent = g.line();
 $('h3 span', s).textContent = t.length ? '' : l.length;
-$('.td-g', s).replaceChildren(...l.map(p => { const a = TN.get(p.id), o = owned.has(p.id); $('.tn-n', a).textContent = PN(p); a.classList.toggle('own', o); a.setAttribute('aria-label', PN(p) + (o ? ', la tenés' : '')); return a; }));
+$('.td-g', s).replaceChildren(...l.map(p => {
+const a = TN.get(p.id), o = owned.has(p.id), m = isMax(p.id), txt = m ? 'Al máximo' : o ? `Tenés nv ${level[p.id] || 1}` : '';
+$('.tn-n', a).textContent = PN(p); $('.tn-o', a).textContent = txt;
+a.classList.toggle('own', o); a.classList.toggle('max', m);   // own = lleva etiqueta; max = ya no sirve comprarla: se apaga
+a.setAttribute('aria-label', PN(p) + (txt ? ', ' + txt.toLowerCase() : '')); return a;
+}));
 s.hidden = !l.length;
 if (g.fold) s.open = t.length > 0 || s.dataset.o === '1';   // buscando se abre solo; si no, como lo dejaste
 }
 const none = $('#tdNone');
 none.hidden = !!pick.length;
-none.textContent = t.length ? `No está en la lista. Si es nueva (de después del ${fecha(LAST)}), comprala; si no, probá con el nombre en el otro idioma.` : 'Ya tenés todas las que valen la pena.';
+none.textContent = t.length ? `No está en la lista. Si es nueva (de después del ${fecha(LAST)}), comprala; si no, probá con el nombre en el otro idioma.` : 'Ya las tenés todas al máximo.';
 $('#tdC').innerHTML = owned.size ? '' : '<button type="button" class="linkbtn" data-col="quick">Marcá las que tenés</button> y se van de la lista.';
 }
 tq.addEventListener('input', shop);
