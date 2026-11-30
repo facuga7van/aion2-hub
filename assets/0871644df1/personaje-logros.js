@@ -93,7 +93,7 @@ const imp = L.important.filter(e => !(e.title && !S.titleOf(e)));
 const pend = imp.filter(e => !S.how(e) && !S.man[e.id]);
 const top = pend.slice(0, 6), done = imp.length - pend.length;
 const card = e => {
-const t = S.titleOf(e), nm = t ? gname(t) : gname(e), alt = t ? galt(t) : galt(e);
+const t = S.titleOf(e), nm = t ? gname(t) : gname(e), alt = gameLang() !== 'en' ? '' : t ? galt(t) : galt(e);
 const gives = e.kind === 'statue' ? stats(D, e.stats) : t ? stats(D, t.equip).slice(0, 3) : [];
 const always = t ? stats(D, t.own) : [];
 const extra = (e.gives || []).filter(g => !/^Título/.test(g.name));
@@ -116,11 +116,10 @@ const odRows = L.od.map(o => { const h = S.how(o); return `<li class="lg-or${h ?
 const pan = L.pantheon.map(p => { const h = S.how(p); return `<li class="lg-p${h ? ' on' : ''}" data-pan="${esc(p.id)}">${gimg(S.race === 'd' && p.id === 'kibelisk' ? 'icon_AD_statueS_D_c_TeleportArtifact_D_01' : p.icon, 44, 'lg-pi')}
 <span class="lg-pb"><b>${esc(gname(p))}</b><small class="lg-ps">${esc(stats(D, p.stats).join(' · '))}</small><small>${esc(achTxt(p, S.race))}: ${esc(gname(p, 'goal'))}</small></span>${check(p.id, h, 'La tengo')}</li>`; }).join('');
 const panN = L.pantheon.filter(p => S.how(p)).length;
-const nMan = Object.keys(S.man).length, fAt = S.f?.at;
-const src = `<ul class="lg-src" aria-label="De dónde sale lo que ves">
-<li class="${ti.owned != null ? 'on' : ''}"><em class="tag c-oficial">Oficial</em>${ti.owned != null ? `${X.nf(ti.owned)} de ${X.nf(ti.total)} títulos y los ${S.eq.length} equipados` : 'La ficha oficial no trae títulos'}</li>
-<li class="${S.f ? 'on' : ''}"><em class="tag">Tu archivo</em>${S.f ? `cargado ${ago(fAt)} · <button type="button" class="linkbtn" data-lgimp>Actualizar</button>` : `<button type="button" class="linkbtn" data-lgimp>Cargá tu archivo</button> para saber cuáles te faltan`}</li>
-<li class="${nMan ? 'on' : ''}"><em class="tag">Vos</em>${nMan ? `${nMan} marcado${nMan > 1 ? 's' : ''} a mano` : 'Marcá lo que ya hiciste'}</li></ul>`;
+const nMan = Object.keys(S.man).length, off = ti.owned != null;
+const src = `<p class="lg-src">${[off && `<b>${X.nf(ti.owned)}</b> de ${X.nf(ti.total)} títulos`,
+S.f ? `${off ? 'archivo' : 'Archivo'} cargado ${ago(S.f.at)} · <button type="button" class="linkbtn" data-lgimp>Actualizar</button>` : `<button type="button" class="linkbtn" data-lgimp>Cargá tu archivo</button> para ver cuáles te faltan`,
+nMan && `${nMan} marcado${nMan > 1 ? 's' : ''} a mano`].filter(Boolean).join(' · ')}</p>`;
 box.innerHTML = `<section class="pj-sec lg" aria-labelledby="lg-h"><h3 id="lg-h" class="pj-h">Títulos y logros <small>de ${esc(ref.n)}</small></h3>
 ${src}
 <ul class="lg-rs" aria-label="Títulos por categoría">${rings}</ul>
@@ -149,7 +148,7 @@ const L = D.titles.filter(t => S.mine(t) && (!OPEN.cat || t.slot === OPEN.cat) &
 b.innerHTML = `<div class="lg-f"><div class="seg" role="group" aria-label="Categoría">${[['', 'Todos'], ...SLOTS.map(s => [s[0], s[2]])].map(([k, l]) => `<button type="button" data-lgcat="${k}" aria-pressed="${OPEN.cat === k}">${l}</button>`).join('')}</div>
 <button type="button" class="btn ghost lg-miss" data-lgmiss aria-pressed="${OPEN.miss}"${S.f ? '' : ' disabled title="Necesita tu archivo"'}>${ico('i-check')}Solo los que me faltan</button>${S.f ? '' : '<small>Para filtrar los que te faltan, cargá tu archivo.</small>'}</div>
 <p class="lg-n" aria-live="polite">${L.length} título${L.length === 1 ? '' : 's'}</p>
-<ul class="lg-tl">${L.map(t => `<li class="lg-t${S.owned(t) ? ' on' : ''}" data-tid="${t.id}"><span class="lg-tn g-${GRADE_CLS[t.grade]}"><b>${esc(gname(t))}</b>${galt(t) ? `<small>${esc(galt(t))}</small>` : ''}</span>
+<ul class="lg-tl">${L.map(t => `<li class="lg-t${S.owned(t) ? ' on' : ''}" data-tid="${t.id}"><span class="lg-tn g-${GRADE_CLS[t.grade]}"><b>${esc(gname(t))}</b>${gameLang() === 'en' && galt(t) ? `<small>${esc(galt(t))}</small>` : ''}</span>
 <span class="lg-te">${esc(stats(D, t.equip).join(' · '))}${Object.keys(t.own).length ? `<small>Siempre: ${esc(stats(D, t.own).join(' · '))}</small>` : ''}</span>
 <small class="lg-th">${esc(gname(t, 'how'))}</small>${S.f ? `<span class="lg-ts">${S.owned(t) ? ico('i-check') + '<span class="sr">Lo tenés</span>' : '<span class="sr">Te falta</span>'}</span>` : ''}</li>`).join('')}</ul>`;
 }

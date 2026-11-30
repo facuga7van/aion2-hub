@@ -252,12 +252,10 @@ out.innerHTML = `<section class="pj-res" aria-labelledby="pj-res-h"><div class="
 <ul class="pj-list">${last.list.map(x => card(x)).join('')}</ul></section>`;
 announce(`${n} resultado${n > 1 ? 's' : ''}`);
 }
-const HOW = [['title_icon_attack', 'Cómo está', 'Tu nivel de objeto y a qué mazmorras te deja entrar'], ['Icon_Item_Enchant_Amplify_A_001', 'Qué hacer ahora', 'Las mejoras que más rinden, en orden'], ['board_icon_legend_open', 'Qué usan los mejores', 'Estigmas, Arcanas y equipo de los top de tu clase']];
 function paintHome() {
 out.setAttribute('aria-busy', 'false');
 const mine = myChars(), favs = refs(FAV).filter(x => !mine.some(m => same(m.pj, x))), rec = refs(REC).filter(x => !mine.some(m => same(m.pj, x)));
 out.innerHTML = `<div class="pj-home">
-${mine.length ? '' : `<ol class="pj-how" aria-label="Qué vas a ver">${HOW.map(([ic, t, d]) => `<li>${icoGame(ic, 44)}<span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ol>`}
 <section aria-labelledby="pj-h-mio"><div class="pj-sh"><h2 id="pj-h-mio">Mis personajes</h2></div>
 ${mine.length ? `<ul class="pj-list pj-mios">${mine.map(c => card(c.pj, c.main ? '<em class="tag gold">principal</em>' : '')).join('')}</ul>`
 : '<p class="pj-empty">Buscá tu personaje arriba y tocá <b>Es mi personaje</b>: queda acá y en Tareas. Podés sumar todos los que juegues.</p>'}</section>
@@ -438,7 +436,7 @@ savePaso();
 const g = guess(cur), k = kindOf(cur), st = okKind(cur, kindStored(cur.ref));
 box.innerHTML = `<span class="pj-bl-l"><span id="pj-bl-l">Build</span>${gl('build')}</span>
 <div class="seg" role="group" aria-labelledby="pj-bl-l">${kindsOf(cur).map(([v, l]) => `<button type="button" data-kind="${v}" aria-pressed="${v === k}">${l}${v === g.kind && !st ? ' <small>sugerida</small>' : ''}</button>`).join('')}</div>
-<small class="pj-bl-why"${g.sig.length && !st ? ` title="${esc(g.sig.join(', '))}"` : ''}>${st ? 'La elegiste vos.' : own() ? 'Sugerida por lo que tenés puesto.' : 'Sugerida por lo que lleva puesto.'}</small>`;
+${st ? '' : `<small class="pj-bl-why"${g.sig.length ? ` title="${esc(g.sig.join(', '))}"` : ''}>${own() ? 'Sugerida por lo que tenés puesto.' : 'Sugerida por lo que lleva puesto.'}</small>`}`;   // elegida: el botón apretado ya lo dice
 }
 /* ---------- ficha ---------- */
 function paintChar() {
@@ -513,7 +511,7 @@ function waitHtml() {
 if (cur.err) return `<div class="pj-msg bad" role="alert"><h3>${esc((MSG[cur.err.kind] || MSG.server)(cur.err)[0])}</h3><p>Sin el detalle de las piezas y los tableros no puedo calcular esto. El resto de la ficha sigue andando.</p><button type="button" class="btn" id="pj-xretry">${ico('i-reset')}Reintentar</button></div>`;
 const [n, of, wait] = cur.prog || [0, 1];
 const t = wait ? `El servidor pide esperar ${wait} s para no saturar la ficha oficial (${n} de ${of})…` : of > 1 ? `Leyendo tus piezas y tableros: ${n} de ${of}…` : 'Leyendo tus piezas y tableros…';
-return `<div class="pj-wait" role="status"><span class="pj-spin" aria-hidden="true"></span>${t}</div>${TAB === 'pasos' ? '<div class="st-w st-sk"><div class="wh"></div><p class="st-eq" aria-hidden="true"></p><ol class="st-l st-m">' + '<li class="st"></li>'.repeat(5) + '</ol></div>' : ''}`;
+return `<div class="pj-wait" role="status"><span class="pj-spin" aria-hidden="true"></span>${t}</div>${TAB === 'pasos' ? '<div class="st-w st-sk"><ol class="st-l st-m">' + '<li class="st"></li>'.repeat(5) + '</ol><div class="wh"></div><p class="st-eq" aria-hidden="true"></p></div>' : ''}`;   // el orden de stepsHtml
 }
 /* ---------- próximos pasos: dónde estás, qué hacer y cómo vas ---------- */
 const gameIcon = (u, sz) => img(u, sz, 'st-ic');
@@ -524,9 +522,8 @@ const il = P.path.il, roof = P.path.roof, W = P.path.ways, g = gateOf(il), nx = 
 const lo = g.cur?.il ?? Math.max(0, il - 200), hi = Math.max(roof, nx?.il ?? roof, il + 1), at = x => ((x - lo) / (hi - lo) * 100).toFixed(2) + '%';
 const name = x => esc(x.short || x.name), y = own();
 const txt = !nx ? (y ? 'Ya entrás a todo el contenido que pide nivel de objeto.' : 'Ya entra a todo el contenido que pide nivel de objeto.')
-: `${g.cur?.in ? `Ya ${y ? 'entrás' : 'entra'} a <b>${esc(g.cur.in)}</b>. ` : ''}Para <b>${name(nx)}</b> ${y ? 'te' : 'le'} falta${g.need > 1 ? 'n' : ''} <b>${nf(g.need)}</b>. ${roof >= nx.il ? `Mejorando lo que ya ${y ? 'tenés llegás' : 'tiene llega'} a <b>${nf(roof)}</b>: ${y ? 'te' : 'le'} alcanza.` : `Mejorando lo que ${y ? 'tenés llegás' : 'tiene llega'} a ${nf(roof)}: para eso ${y ? 'vas' : 'va'} a necesitar mejor equipo.`}`;
+: `${g.cur?.in ? `Ya ${y ? 'entrás' : 'entra'} a <b>${esc(g.cur.in)}</b>. ` : ''}Para <b>${name(nx)}</b> ${y ? 'te' : 'le'} falta${g.need > 1 ? 'n' : ''} <b>${nf(g.need)}</b>: ${roof >= nx.il ? `${y ? 'te' : 'le'} alcanza mejorando lo que ${y ? 'tenés' : 'tiene'}.` : `${y ? 'vas' : 'va'} a necesitar mejor equipo.`}`;
 return `<section class="wh" aria-labelledby="wh-h"><h3 class="wh-h" id="wh-h">Dónde estás${gl('il')}</h3>
-<p class="wh-n"><b>${nf(il)}</b><span>de nivel de objeto</span></p>
 <div class="wh-bar" role="img" aria-label="${esc(`Nivel de objeto ${nf(il)}${nx ? `; ${nx.short || nx.name} pide ${nf(nx.il)}` : ''}; mejorando lo que tenés llegás a ${nf(roof)}`)}">
 <i class="wh-now" style="--w:${at(il)}"></i>${W.map(w => `<i class="w-${WAY[w[0]] || 'dae'}" style="--w:${(w[1] / (hi - lo) * 100).toFixed(2)}%"></i>`).join('')}
 ${nx ? `<b class="wh-g" style="--x:${at(nx.il)}"><span>${nf(nx.il)}</span></b>` : ''}</div>
@@ -546,11 +543,12 @@ const estBtn = (key, v, t, cls = '', tt = '') => `<button type="button" class="l
 function stepsHtml() {
 const k = kindOf(cur), P = plan(cur.d, cur.x.items, cur.x.boards, k, topSkills(cur, k), styleOf(cur, k)), st = stations(cur.d, cur.x.items, cur.x.boards), y = own();
 const C = curated(cur), noTop = !P.low && C?.top && !C.top[k]?.slots;
-const src = !P.low && C?.top && /^\d{4}-\d\d-\d\d/.test(C.v || '') ? `${noTop ? `Comparado con los ${C.top.all?.n || 0} top de toda la clase` : `Comparado con ${C.top[k]?.n || 0} top ${KIND_ES[k]}`} · semana del ${C.v.slice(8, 10)}/${C.v.slice(5, 7)}` : '';
+const cl = gclass(cur.d.profile.class), tot = C?.top?.all?.n || 0;
+const src = !P.low && C?.top && /^\d{4}-\d\d-\d\d/.test(C.v || '') ? `Los top: ${noTop ? `los ${tot} ${cl}` : `${C.top[k]?.n || 0} ${cl} ${KIND_ES[k]} de los ${tot}`} con más poder de combate de Global · semana del ${C.v.slice(8, 10)}/${C.v.slice(5, 7)}` : '';
 const note = !noTop ? '' : `Sin top ${KIND_ES[k]} esta semana: ${y ? 'te comparamos' : 'lo comparamos'} con los top de toda la clase${k === 'support' ? ', que pegan y no curan. Tomalo como orientación.' : '.'}`;
 const by = new Map((cur.d.equipment || []).map(e => [e.slot, e]));
 const G = C?.top?.[k]?.slots ? gearView(cur.d, cur.x.items, cur.x.boards, C.top[k], styleOf(cur, k)) : null;
-const eqT = G ? `Equipo: <b>${G.bien}</b> línea${G.bien === 1 ? '' : 's'} bien, <b>${G.no}</b> no` : 'Equipo: tus piezas, línea por línea';
+const eqT = G ? `Equipo: <b>${G.bien}</b> stat${G.bien === 1 ? '' : 's'} como los top, <b>${G.no}</b> no` : 'Equipo: tus piezas, línea por línea';
 const eqL = document.documentElement.classList.contains('mini') ? `<p class="st-eq">${eqT}</p>` : `<button type="button" class="st-eq" data-tab="equipo">${eqT}<span class="st-eqv"> · ver</span></button>`;
 const hid = new Set(estStored(cur.ref).no.filter(x => x.startsWith('paso:')).map(x => x.slice(5))), off = P.steps.filter(s => hid.has(s.id));
 const pin = pinOf(cur, k, P.steps), on = pinFirst(P.steps.filter(s => !hid.has(s.id)), pin);
@@ -572,18 +570,18 @@ const steps = act.slice(0, nVis).map(li).join('')
 const pic = { equipo: by.get(5)?.icon || by.get(1)?.icon, enc: by.get(1)?.icon, arc: by.get(41)?.icon };
 const sIco = s => s.k === 'amp' ? icoGame('Icon_Item_Enchant_Amplify_A_001', 36, 'rt-i') : s.k === 'dae' ? icoGame('board_icon_legend_open', 36, 'rt-i') : img(pic[s.k], 36, 'rt-i');
 const route = st.map(s => { const q = s.of ? Math.min(1, s.v / s.of) : 0; return `<li class="rt rt-${s.k}"${s.tip ? ` title="${esc(s.tip)}"` : ''}>${sIco(s)}
-<span class="rt-t"><b>${s.t}</b>${gl(s.k)}<small>${ST_TXT[s.k] || ''}</small></span>
+<span class="rt-t"><b>${s.t}</b><small>${ST_TXT[s.k] || ''}</small></span>
 <span class="rt-v"><b>${Math.round(q * 100)} %</b><small>${s.k === 'equipo' ? `nivel ${nf(s.v)} de ${nf(s.of)}` : s.k === 'dae' ? `${nf(s.v)} de ${nf(s.of)} puntos` : `${nf(s.v)} de ${nf(s.of)}`}</small></span>
 <span class="rt-r" style="--q:${Math.round(q * 100)}%"><i></i></span></li>`; }).join('');
 return `<div class="st-w">
-${P.low ? levelHtml(cur.d.profile.level) : whereHtml(P)}
-${P.low ? '' : eqL}
-<section class="pj-sec st-m" aria-labelledby="st-h"><h3 id="st-h" class="pj-h">Qué hacer ahora <small>${P.low ? `hasta nivel ${LEVEL_CAP}` : `para ${y ? 'tu' : 'la'} build ${esc(KIND_ES[k])}, de lo que más rinde a lo que menos`}</small></h3>
+<section class="pj-sec st-m" aria-labelledby="st-h"><h3 id="st-h" class="pj-h">Qué hacer ahora <small>${P.low ? `hasta nivel ${LEVEL_CAP}` : 'primero lo que más rinde'}</small></h3>
 ${note ? `<p class="st-note" role="note">${esc(note)}</p>` : ''}
 ${on.length ? `<ol class="st-l">${steps}</ol>` : off.length ? '<p class="pj-empty">Apagaste todos los pasos. Si querés volver a ver alguno, está acá abajo.</p>' : '<p class="pj-empty">No veo pasos con lo que muestra la ficha: equipo, amplificación, Arcanas y Daevanion están al tope. Lo que sigue es cambiar de equipo.</p>'}
 ${off.length ? `<details class="st-off"><summary>Pasos que apagaste (${off.length})</summary><ul>${off.map(s => `<li data-step="${s.id}"><span>${esc(s.title)}</span>${estBtn('paso:' + s.id, '', 'Volver a mostrar')}</li>`).join('')}</ul></details>` : ''}
 ${src ? `<p class="st-src">${esc(src)}</p>` : ''}</section>
-${P.low ? '' : `<section class="rt-w" aria-labelledby="rt-h"><h3 class="wh-h" id="rt-h">Cómo vas <small>lo que se sube sin cambiar de equipo</small></h3><ol class="rt-l">${route}</ol></section>`}
+${P.low ? levelHtml(cur.d.profile.level) : whereHtml(P)}
+${P.low ? '' : eqL}
+${P.low ? '' : `<section class="rt-w" aria-labelledby="rt-h"><h3 class="wh-h" id="rt-h">Cómo vas</h3><ol class="rt-l">${route}</ol></section>`}
 </div>`;
 }
 /* ---------- equipo ---------- */
@@ -654,13 +652,13 @@ function recOf(b, parts = skillParts(cur.d, cur.x.items, cur.x.boards)) {
 const byName = new Map((cur.d.skills || []).map(s => [s.name, s]));
 const uses = n => { if (n.type !== 'SkillLevel') return true; const s = byName.get(String(n.effectList?.[0]?.desc || '').replace(/ \+\d+$/, '')); return !!s && useful(s, parts.get(String(s.id))); };
 const want = new Set((curated(cur)?.top?.[kindOf(cur)]?.daevanion?.[b.name]?.nodes || []).map(String));
-return { want, rec: n => n.type !== 'None' && !n.open && want.has(String(n.nodeId)) && uses(n) };
+return { rec: n => n.type !== 'None' && !n.open && want.has(String(n.nodeId)) && uses(n) };
 }
 function daeHtml() {
 const bd = cur.d.daevanion || [], parts = skillParts(cur.d, cur.x.items, cur.x.boards);
 const recN = b => { const R = recOf(b, parts), l = (cur.x.boards[b.id]?.nodeList || []).filter(n => n.type !== 'None' && !n.open), n = l.filter(R.rec).length; return n > 30 && n > l.length / 2 ? 0 : n; };
 return `<section class="pj-sec" aria-labelledby="dae-h"><h3 id="dae-h" class="pj-h">Daevanion${gl('dae')} <small>tocá un nodo para ver qué da</small></h3>
-<div class="dae-tabs" role="group" aria-label="Tableros">${bd.map((b, i) => { const n = recN(b); return `<button type="button" data-board="${i}" aria-pressed="${i === BOARD}"><b>${esc(gname(b))}</b><span class="bar" aria-hidden="true"><i style="--w:${Math.min(100, +b.percent || 0)}%"></i></span><small>${b.open} de ${b.total}${n ? ` · <b class="dae-n" aria-hidden="true" title="${n} nodos que abren los top y vos no">${n}</b><span class="sr">, ${n} nodos que abren los top y vos no</span>` : ''}</small></button>`; }).join('')}</div>
+<div class="dae-tabs" role="group" aria-label="Tableros">${bd.map((b, i) => { const n = recN(b); return `<button type="button" data-board="${i}" aria-pressed="${i === BOARD}"><b>${esc(gname(b))}</b><span class="bar" aria-hidden="true"><i style="--w:${Math.min(100, +b.percent || 0)}%"></i></span><small>${b.open} de ${b.total}</small>${n ? `<small><b class="dae-n" aria-hidden="true" title="${n} nodos que abren los top y vos no">${n}</b><span aria-hidden="true"> de los top</span><span class="sr">, ${n} nodos que abren los top y vos no</span></small>` : ''}</button>`; }).join('')}</div>
 <div class="dae-w"><div class="dae-g" id="dae-g"></div><aside class="dae-s" id="dae-s"></aside></div></section>`;
 }
 function paintBoard() {
@@ -669,7 +667,7 @@ if (!g) return;
 if (!t) { g.innerHTML = '<p class="tip-err">No pude leer este tablero.</p>'; return; }
 const nodes = (t.nodeList || []).filter(n => n.type !== 'None'), rows = nodes.map(n => n.row), cols = nodes.map(n => n.col);
 const r0 = Math.min(...rows) - 1, c0 = Math.min(...cols) - 1, R = Math.max(...rows) - r0, C = Math.max(...cols) - c0;
-const icons = new Map((cur.d.skills || []).map(s => [s.name, s.icon])), { want, rec: isRec } = recOf(b);
+const icons = new Map((cur.d.skills || []).map(s => [s.name, s.icon])), { rec: isRec } = recOf(b);
 const cls = CLS_KEY[cur.d.profile.class] || 'chanter';
 g.style.setProperty('--c', C);
 g.style.setProperty('--r', R);
@@ -678,24 +676,28 @@ const eff = (n.effectList || []).map(x => x.desc).join(', '), sk = n.type === 'S
 const file = n.type === 'Start' ? `board_icon_start_${cls}` : `board_icon_${String(n.grade).toLowerCase()}${n.open ? '_open' : ''}`, rec = isRec(n);
 return `<button type="button" class="dn${n.open ? ' o' : ''}${rec ? ' rec' : ''}${n.type === 'SkillLevel' ? ' s' : ''}" data-node="${n.nodeId}" style="grid-area:${n.row - r0}/${n.col - c0};--bg:url(${IC}${file}.webp)" aria-label="${esc(eff || n.name)}${n.open ? ', abierto' : ', cerrado'}${rec ? ', lo abren los top' : ''}" title="${esc(eff || n.name)}">${sk ? img(sk, 24, 'dn-sk') : ''}</button>`;
 }).join('');
-const open = nodes.filter(n => n.open && n.type !== 'Start'), shut = nodes.filter(n => !n.open && n.type !== 'Start');
+const shut = nodes.filter(n => !n.open && n.type !== 'Start');
 const pts = l => l.reduce((s, n) => s + (NODE_COST[n.grade] || 0), 0);
 const cost = n => NODE_COST[n.grade] || 0, recL = shut.filter(isRec).sort((x, y) => (y.type === 'SkillLevel') - (x.type === 'SkillLevel') || cost(x) - cost(y)), recN = recL.length;
 const dsc = n => (n.effectList || []).map(x => x.desc).join(', ') || n.name, recG = [];
 for (const n of recL) { const g = recG.find(g => dsc(g[0]) === dsc(n) && cost(g[0]) === cost(n)); g ? g.push(n) : recG.push([n]); }
 const rb = ([n, ...o]) => `<li><button type="button" data-node="${n.nodeId}"><b>${esc(dsc(n))}</b><small title="Costo de cada nodo, sin contar el camino hasta él">${o.length ? `×${o.length + 1} · ` : ''}${cost(n)} punto${cost(n) === 1 ? '' : 's'}</small></button></li>`;
-$('#dae-s').innerHTML = `<p class="dae-c"><b>${open.length}</b> de ${open.length + shut.length} nodos abiertos · falta${pts(shut) === 1 ? ` <b>1</b> punto` : `n <b>${pts(shut)}</b> puntos`}</p>
-<div class="dae-node" id="dae-node" aria-live="polite"><p class="pj-empty">Tocá un nodo.</p></div>
-${recN ? `<div class="dae-rec"><p>Lo abren los top y vos no</p><ul>${recG.slice(0, 6).map(rb).join('')}</ul></div>${recG.length > 6 ? `<details class="dae-recm"><summary>${recG.length - 6} más</summary><ul>${recG.slice(6).map(rb).join('')}</ul></details>` : ''}` : ''}
-<ul class="dae-k"><li>${icoGame('board_icon_legend_open', 22)}Skill activa (+1 nivel)</li><li>${icoGame('board_icon_rare_open', 22)}Skill pasiva o stat raro</li><li>${icoGame('board_icon_unique_open', 22)}Stat único</li><li>${icoGame('board_icon_common_open', 22)}Stat común</li><li><span class="dae-kc">${icoGame('board_icon_common', 22)}</span>Cerrado</li>${want.size ? `<li><span class="dae-kr"></span>Lo abren los top ${esc(KIND_ES[kindOf(cur)])} y vos no (${recN})</li>` : ''}</ul>
+const left = pts(shut);
+$('#dae-s').innerHTML = `<p class="dae-c">${!left ? 'Todo abierto' : left === 1 ? 'Falta <b>1</b> punto para abrir todo' : `Faltan <b>${left}</b> puntos para abrir todo`}</p>
+<div class="dae-node" id="dae-node" aria-live="polite"></div>
+${recN ? `<div class="dae-rec"><p><span class="dae-kr"></span>Lo abren los top ${esc(KIND_ES[kindOf(cur)])} y vos no</p><ul>${recG.slice(0, 6).map(rb).join('')}</ul></div>${recG.length > 6 ? `<details class="dae-recm"><summary>${recG.length - 6} más</summary><ul>${recG.slice(6).map(rb).join('')}</ul></details>` : ''}` : ''}
+<ul class="dae-k"><li>${icoGame('board_icon_legend_open', 22)}Skill activa (+1 nivel)</li><li>${icoGame('board_icon_rare_open', 22)}Skill pasiva o stat raro</li><li>${icoGame('board_icon_unique_open', 22)}Stat único</li><li>${icoGame('board_icon_common_open', 22)}Stat común</li><li><span class="dae-kc">${icoGame('board_icon_common', 22)}</span>Cerrado</li></ul>
 ${t.openStatEffectList?.length ? `<details class="dae-sum"><summary>Lo que suma este tablero</summary><ul>${[...(t.openSkillEffectList || []), ...t.openStatEffectList].map(x => `<li>${esc(x.desc)}</li>`).join('')}</ul></details>` : ''}`;
+const n0 = recL[0] || shut[0] || nodes[0];
+if (n0) showNode(n0.nodeId, false);
 }
-function showNode(id) {
+function showNode(id, scroll = true) {
 const b = cur.d.daevanion[BOARD], n = cur.x.boards[b.id].nodeList.find(x => String(x.nodeId) === String(id)), box = $('#dae-node');
 if (!n || !box) return;
 for (const el of $$('.dn.sel')) el.classList.remove('sel');
 $(`.dn[data-node="${id}"]`)?.classList.add('sel');
 box.innerHTML = `<b>${esc((n.effectList || []).map(x => x.desc).join(', ') || n.name)}</b><small>${n.type === 'Start' ? 'Inicio del tablero' : `${n.open ? 'Abierto' : 'Cerrado'} · ${NODE_COST[n.grade] || 0} punto${NODE_COST[n.grade] === 1 ? '' : 's'} · ${GRADE[n.grade] || ''}`}</small>`;
+if (!scroll) return;
 const r = box.getBoundingClientRect();
 if (matchMedia('(max-width:1100px)').matches && (r.top < 0 || r.bottom > innerHeight)) box.scrollIntoView({ block: 'nearest' });
 }

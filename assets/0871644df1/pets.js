@@ -113,11 +113,13 @@ const free = !TOK.length && !F.genus && !F.reg && !F.esq && !F.ver;
 for (const s of $$('.cap', album)) s.hidden = !s.querySelector('.pcard:not([hidden])') && !(free && s.querySelector('.also'));
 album.dataset.ver = F.ver;
 album.dataset.view = F.vista === 'lista' ? 'lista' : 'album';
+album.dataset.grp = F.group || 'genus';   // agrupado por genus, el capítulo ya dice el genus: la carta no lo repite (CSS)
 const onlySeg = !TOK.length && !F.genus && !F.reg && !F.esq;
 $('#vacio').hidden = n > 0;
 $('#vacioT').textContent = onlySeg && EMPTY[F.ver] ? (F.ver === 'subir' && !owned.size ? 'Todavía ninguna. Marcá la primera.' : EMPTY[F.ver]) : 'Nada con esos filtros.';
 $('#limpiar').hidden = onlySeg && !!EMPTY[F.ver];
-$('#cuenta').innerHTML = (n === N ? `<b>${N}</b> pets` : `Mostrando <b>${n}</b> de ${N}`) + (fuzzy && n ? ' (parecidas)' : '') + ` · tenés <b id="cOwn">${ownN()}</b>`;
+const cu = $('#cuenta'); cu.hidden = n === N;
+if (!cu.hidden) cu.innerHTML = `Mostrando <b>${n}</b> de ${N}` + (fuzzy && n ? ' (parecidas)' : '');
 for (const b of $$('#ver button')) b.setAttribute('aria-pressed', b.dataset.v === F.ver);
 for (const b of $$('#vista button')) b.setAttribute('aria-pressed', b.dataset.vista === F.vista);
 $('#esq').setAttribute('aria-pressed', F.esq);
@@ -217,16 +219,11 @@ $('.cap-p', s).hidden = !ids.length;
 const opt = (sel, key, label, ids) => { const o = sel.querySelector(`option[value="${key}"]`); if (o) o.textContent = `${label} ${ids.filter(id => owned.has(id)).length}/${ids.length}`; };
 for (const g of D.genusOrder) opt(selG, GSLUG[g], G[g].label, ALL.filter(p => p.genusKey === g).map(p => p.id));  // Especial cuenta aunque esté oculta
 for (const o of selR.options) if (o.value) opt(selR, o.value, o.value === 'grieta' ? `Grieta (${D.fac[FAC].riftName})` : o.textContent.replace(/ \d+\/\d+$/, ''), PETS.filter(p => inReg(p, o.value)).map(p => p.id));
-$('#exBars').innerHTML = D.cats.map(c => {
-const ids = PETS.filter(p => p.cat === c.key), o = ids.filter(p => owned.has(p.id)).length;
-return ids.length ? `<div style="color:var(--c-${c.key})" title="${esc(catLabel(c))}">${ico(cico(c.key))}<span class="bar"><i style="--w:${o / ids.length * 100}%"></i></span><span><b>${o}</b>/${ids.length}</span></div>` : '';
-}).join('');
 for (const c of $$('#genus .gcard')) {  // guía: "Tenés X de Y" por genus (Especial cuenta aunque esté oculta, como el selector)
 const ids = ALL.filter(p => p.genusKey === c.dataset.g).map(p => p.id), o = ids.filter(id => owned.has(id)).length;
 $('.gcount', c).textContent = owned.size ? `Tenés ${o} de ${ids.length} · ${ids.filter(isMax).length} al máximo` : `${ids.length} pets`;
 }
 colM?.syncExport();
-const co = $('#cOwn'); if (co) co.textContent = own;
 document.documentElement.toggleAttribute('data-pnew', !owned.size);  // primer paso (el HTML lo pone antes de pintar, sin saltos)
 dirtyUI();
 if (plan) plan.refresh(); else planTabs();  // sin el mapa montado, las pestañas igual llevan la cuenta (y la facción)
@@ -351,6 +348,7 @@ function sorted(p) { return p.routes.filter(r => r.kind !== 'shop').sort((a, b) 
 const SUBL = { normal: 'normal', elite: 'élite', boss: 'jefe' };
 const TIP_INF = 'La mazmorra la deduje por el nivel y el número del monstruo, porque los datos no dicen en cuál aparece.';
 const TIP_UNID = 'Los datos tienen el monstruo pero no dicen en qué instancia aparece.';
+const MERC = { name: 'Mercader de la Nube Negra', nameEn: 'Black Cloud Merchant' };
 const duda = t => `<button type="button" class="duda" data-tip="${esc(t)}" aria-label="${esc(t)}">${ico('i-help')}</button>`;
 function secRutas(p) {
 const o = owned.has(p.id), lv = level[p.id] || 0, s = G[p.genusKey].souls, [l2, l3] = s.levels.map(x => x.souls);
@@ -367,8 +365,10 @@ const where = r.kind === 'dungeon' ? (r.unidentified ? 'Instancia sin identifica
 const n = r.spawns ? `<span class="n">${r.spawns}<small>${r.spawns > 1 ? 'apariciones' : 'aparición'}</small></span>` : '<span></span>';
 return `<li style="--rc:${k[1]}">${ico(k[0], 'ri')}<div><b>${esc(MOB(r))}</b>${sub}${many && r === top ? '<span class="tag top">Donde más aparece</span>' : ''}<small>nv ${nv(r.lvl)} · ${where}</small></div>${n}</li>`;
 }).join('');
-return `<section class="f-sec" id="fRutas"><h3>${o && lv !== 3 ? 'Dónde farmear almas' : 'Cómo conseguirla'}</h3><p class="souls">${lead}</p>` +
-(rows ? `<ol class="rutas">${rows}</ol>` : `<p class="souls">Ningún monstruo la suelta: mirá la ficha de ruta${p.chests.length ? ' y los cofres' : ''}.</p>`) + '</section>';
+const how = rows ? '' : p.routes.length ? `mirá la tienda${p.chests.length ? ' y los cofres' : ''}, acá abajo.`
+: `sale de cofres${p.genusKey === 'special' ? '' : ` o del <a href="#tienda" data-go>${esc(gname(MERC))}</a>`}.`;
+return `<section class="f-sec" id="fRutas"><h3>${rows && o && lv !== 3 ? 'Dónde farmear almas' : 'Cómo conseguirla'}</h3><p class="souls">${lead}</p>` +
+(rows ? `<ol class="rutas">${rows}</ol>` : `<p class="souls">Ningún monstruo la suelta: ${how}</p>`) + '</section>';
 }
 function secFicha(p) {
 const out = [], seen = new Set();
@@ -398,7 +398,6 @@ cd = d < 0 ? `<p class="big">Ya no disponible</p><p>Se retiró en el mantenimien
 out.push(`<div class="fr${r.until ? ' ucd' : ''}${r.until && daysTo(r.until) < 0 ? ' gone' : ''}"><h4>${esc(r.shop)}</h4>${bits ? `<p>${bits}</p>` : ''}${cd}</div>`);
 }
 }
-if (!p.routes.length) out.push('<div class="fr"><h4>Solo cofres</h4><p>Ningún monstruo la suelta y no está en tienda: sale de los cofres de abajo.</p></div>');
 if (!out.length) return '';
 const dg = p.routes.some(r => r.kind === 'dungeon'), sh = p.routes.some(r => r.kind === 'shop');
 return `<section class="f-sec"><h3>${!p.hasMap ? 'Ficha de ruta' : dg && sh ? 'Mazmorra y tienda' : dg ? (seen.size > 1 ? 'Mazmorras' : 'Mazmorra') : 'Tienda'}</h3><div class="fruta">${out.join('')}</div></section>`;
@@ -413,7 +412,7 @@ function secDale(p) {
 const x = G[p.genusKey];
 const lines = x.equip.length ? x.equip.map(l => `<p><b>Nv ${l.level}:</b> ${l.stats.map(s => `${esc(s.label)} +${s.value}`).join(' · ')}</p>`).join('') : '<p>Sin bonus de equipar en los datos.</p>';
 const raw = x.equip.some(l => l.stats.some(s => s.id === 'vehiclesprintcost')) ? '<p class="q">Costo de sprint: valor crudo de los datos.</p>' : '';
-return `<details class="f-sec"><summary>Qué te da</summary><div class="dale">${lines}${raw}<p><a href="#genus-${GSLUG[p.genusKey]}" data-genus>Ver la guía de ${x.plural}</a></p></div></details>`;
+return `<details class="f-sec"><summary>Qué te da</summary><div class="dale">${lines}${raw}<p><a href="#genus-${GSLUG[p.genusKey]}" data-go>Ver la guía de ${x.plural}</a></p></div></details>`;
 }
 function navList() { const v = $$('.pcard:not([hidden])', album).map(c => c.dataset.id); return v.includes(cur) ? v : PETS.map(p => p.id); }
 function renderFicha(p, keepScroll) {
@@ -422,11 +421,10 @@ const list = navList(), i = Math.max(0, list.indexOf(p.id)), prev = BY.get(list[
 const top = fBody.scrollTop;
 mapa?.destroy(); mapa = null;
 dlg.dataset.g = p.genusKey; dlg.dataset.cat = p.cat;
-const other = inF(p) ? `<p class="f-otra">Esquiva para ${FNAME[FAC]}: ningún monstruo de tu mapa la suelta.</p>` : '';
 const pn = PN(p), pa = ALT({ name: p.name, nameEn: p.en });
 fBody.innerHTML = `<div class="f-top" aria-hidden="true"><span>${esc(pn)}</span></div><div class="f-vit"><div class="vitrina pl${$('.pl', card).classList.contains('dk') ? ' dk' : ''}" id="fVit" data-g="${p.genusKey}"><img src="${imgUrl(p.id)}" width="256" height="256" alt="${esc(pn)}"><span class="flash" aria-hidden="true"></span></div>` +
 `<h2 id="fN">${esc(pn)}</h2>${pa ? `<p class="en">${esc(pa)}</p>` : ''}` +
-`<p class="tg"><span class="gn">${ico('g-' + p.genusKey)}${p.genus}</span>${$('.ch', card).outerHTML}${p.isNew && !card.classList.contains('exp') ? `<span class="nueva">Nueva · ${fecha(p.createdAt)}</span>` : ''}</p>${other}</div>` +
+`<p class="tg"><span class="gn">${ico('g-' + p.genusKey)}${p.genus}</span>${$('.ch', card).outerHTML}${p.isNew && !card.classList.contains('exp') ? `<span class="nueva">Nueva · ${fecha(p.createdAt)}</span>` : ''}</p></div>` +
 `<div class="f-act"><button type="button" class="btn tengo" id="fTengo" aria-pressed="${o}"><span class="wax"></span><span>${o ? 'La tengo' : 'Marcar: la tengo'}</span></button>` +
 `<div class="nivel" role="group" aria-label="Nivel"><span>Nv</span>${[1, 2, 3].map(n => `<button type="button" data-lv="${n}" aria-pressed="${o && lv === n}" aria-label="Nivel ${n}">${n}</button>`).join('')}</div>` +
 `<button type="button" class="iconbtn" id="fShare" aria-label="Compartir">${ico('i-share')}</button></div>` +
@@ -475,12 +473,12 @@ if (e.target.closest('#fTengo')) toggleFicha(p, !owned.has(p.id));
 else if (lvB) toggleFicha(p, true, +lvB.dataset.lv);
 else if (e.target.closest('#fShare')) share(p);
 else if (nav) step(+nav.dataset.nav);
-else if (e.target.closest('[data-genus]')) {
+else if (e.target.closest('[data-go]')) {  // a otra pestaña (la guía de su genus, la Tienda): cierra la ficha y cambia
 e.preventDefault();
-const h = e.target.closest('a').hash, t = document.getElementById(h.slice(1));
-history.replaceState({ tab: 'genus' }, '', h);  // si no, el history.back() del cierre pisa el scroll
-tab('genus'); dlg.close();
-setTimeout(() => t?.scrollIntoView({ block: 'start' }), 60);
+const h = e.target.closest('a').hash, t = tabOf(h), el = h.startsWith('#genus-') && document.getElementById(h.slice(1));
+history.replaceState({ tab: t }, '', h);  // si no, el history.back() del cierre pisa el scroll
+tab(t); dlg.close();
+setTimeout(() => el ? el.scrollIntoView({ block: 'start' }) : ptabs.getBoundingClientRect().top < 0 && ptabs.scrollIntoView({ block: 'start' }), 60);
 }
 });
 function toggleFicha(p, on, lv) {
@@ -659,7 +657,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !ov.hidden) off(); 
 }
 new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); col(); } }, { rootMargin: '600px 0px' }).observe($('#coleccion'));
 if (!WIN) {
-$('#qlLead').textContent = MOBILE ? 'Elegí el respaldo (.json) que descargaste o abrí tu link.' : 'La app de DPS es solo para Windows.';
+$('#qlLead').textContent = MOBILE ? 'Elegí el respaldo (.json) que descargaste o abrí tu link.' : 'La app de DPS (el medidor de daño de PC) es solo para Windows.';  // qué es se dice acá (la bajada de Colección se fue)
 if (MOBILE) $('#qlCard h3').lastChild.textContent = 'Restaurar un respaldo';  // en el celu la app de DPS no corre: la tarjeta sirve para el respaldo
 for (const x of ['#qlHelp', '#qlDrop']) $(x).hidden = true;
 $('#qlLoad').classList.remove('gold'); $('#qlLoad').lastChild.textContent = MOBILE ? 'Restaurar un respaldo (.json)' : 'Tengo el archivo igual';
