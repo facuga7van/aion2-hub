@@ -1,15 +1,15 @@
 export const GATES = [
-{ il: 700, name: 'Expedición 1★', ok: 0 },
-{ il: 1400, name: 'Expedición 2★', ok: 0 },
-{ il: 1600, name: 'Trascendencia 1', ok: 0 },
-{ il: 1900, name: 'Trascendencia 2', ok: 0 },
-{ il: 2100, name: 'Expedición 3★', ok: 0 },
-{ il: 2200, name: 'Trascendencia 3', ok: 0 },
-{ il: 2500, name: 'Trascendencia 4', ok: 0 },
+{ il: 700, name: 'Expedición 1★', nameEn: 'Expedition 1★', ok: 0 },
+{ il: 1400, name: 'Expedición 2★', nameEn: 'Expedition 2★', ok: 0 },
+{ il: 1600, name: 'Trascendencia 1', nameEn: 'Transcendence 1', ok: 0 },
+{ il: 1900, name: 'Trascendencia 2', nameEn: 'Transcendence 2', ok: 0 },
+{ il: 2100, name: 'Expedición 3★', nameEn: 'Expedition 3★', ok: 0 },
+{ il: 2200, name: 'Trascendencia 3', nameEn: 'Transcendence 3', ok: 0 },
+{ il: 2500, name: 'Trascendencia 4', nameEn: 'Transcendence 4', ok: 0 },
 { il: 2600, name: 'Cueva de Krao y Draupnir difícil', short: 'Krao y Draupnir difícil', ok: 1 },
 { il: 2700, name: 'Cañón de Urugugu e Isla Aérea de Vakron difícil', short: 'Urugugu y Vakron difícil', ok: 1 },
-{ il: 2800, name: 'Templo de Fuego y Caverna del Cuerno Feroz difícil · Forja Abismal: Ludra (fácil y normal)', short: 'Templo de Fuego difícil y Ludra fácil', in: 'Ludra fácil', ok: 1 },
-{ il: 3000, name: 'Forja Abismal: Ludra difícil', short: 'Ludra difícil', ok: 1 },
+{ il: 2800, name: 'Templo de Fuego y Caverna del Cuerno Feroz difícil · Forja Abismal: Ludra (fácil y normal)', short: 'Templo de Fuego difícil y Ludra fácil', in: 'Ludra fácil', inEn: 'Ludra (Easy)', ok: 1 },
+{ il: 3000, name: 'Forja Abismal: Ludra difícil', short: 'Ludra difícil', nameEn: 'Abyssal Forge: Ludra (Hard)', shortEn: 'Ludra (Hard)', ok: 1 },
 ];
 export function gateOf(il) {
 const met = GATES.filter(g => il >= g.il), next = GATES.find(g => il < g.il) || null;
@@ -31,6 +31,10 @@ export const GOD = {
 };
 export const GR_F = { Common: 'Común', Rare: 'Rara', Epic: 'Épica', Legend: 'Legendaria', Unique: 'Única', Mythic: 'Mítica', Special: 'Especial' };
 export const GR_N = { Common: 1, Rare: 2, Legend: 3, Unique: 4, Epic: 5, Mythic: 6, Special: 7 };
+let EN = false;
+export const setLang = l => { EN = l === 'en'; };
+export const nm = o => String((EN && o?.nameEn) || o?.name || '');
+const godN = f => GOD[f]?.[EN ? 1 : 0];
 const nodesOf = b => (b?.nodeList || []).filter(n => n.type !== 'None');
 export function ilvlOf(d, items, boards) {
 const eq = d.equipment || [], p = { equipo: 0, amplif: 0, piedras: 0, arcana: 0, daevanion: 0 };
@@ -52,14 +56,17 @@ const inBar = s => !!s?.acquired && (s.category === 'Passive' || !!s.equipped ||
 export const useful = (s, x) => inBar(s) && (s.category === 'Passive' ? s.level : x?.base ?? s.level) > 1;
 export const BASE_CAP = 10, DAE_CAP = 4, STIG_CAP = 20;
 export const SPEC = { Active: [8, 12, 16], Dp: [5, 10, 15, 20] };
-export const SPEC_PICK = [8, 12, 20], SPEC_MIN = 10, SPEC_FREE = 0.5;
+export const SPEC_PICK = [8, 12, 20], SPEC_MIN = 10, SPEC_FEW = 3, SPEC_FREE = 0.5;
+const CC_RE = /\b(stun|seal|silenc\w*|root|knock\s?(?:down|back)|airborne|fear|sleep|paraly\w*|snare|slow|immobil\w*|stagger|petrif\w*|blind)\b/i;
+export const isCC = o => CC_RE.test(o?.nameEn || '') && !/cooldown/i.test(o?.nameEn || '');
 export function specRecs(specs, kind, id, level) {
-const K = specs?.[kind]?.n >= SPEC_MIN ? specs[kind] : specs?.all, S = K?.skills?.[id], opts = specs?.opts?.[id];
+const K = specs?.[kind]?.n >= SPEC_FEW ? specs[kind] : null, S = K?.skills?.[id], opts = specs?.opts?.[id];
 if (!S?.n || !opts?.length) return null;
-const list = opts.map(o => ({ ...o, k: S.picks[o.id] || 0 })).filter(o => o.k).sort((a, b) => b.k - a.k).slice(0, 3)
+const sc = o => o.k / S.n - (kind === 'pve' && isCC(o) ? 0.1 : 0);
+const list = opts.map(o => ({ ...o, k: S.picks[o.id] || 0, cc: isCC(o) })).filter(o => o.k).sort((a, b) => sc(b) - sc(a)).slice(0, 3)
 .sort((a, b) => a.lvl - b.lvl || b.k - a.k)
 .map((o, i) => { const at = Math.max(o.lvl, SPEC_PICK[i]); return { ...o, of: S.n, at, on: level >= at, free: o.k / S.n < SPEC_FREE }; });
-return { n: K.n, list, on: list.filter(o => o.on).length };
+return { n: K.n, few: K.n < SPEC_MIN, list, on: list.filter(o => o.on).length };
 }
 export function skillParts(d, items, boards) {
 const byName = new Map((d.skills || []).map(s => [s.name, s])), out = new Map();
@@ -135,20 +142,18 @@ out.push({ slot: e.slot, cs, lines, sk, fixed, marks, ideal });
 }
 return { pieces: out, bien: S ? bien : null, no: S ? no : null, thin, none: !S };
 }
-const FIERCE = new Set(['311030002', '311040002', '311050002']);
+export const FIERCE = new Set(['311030002', '311040002', '311050002']);
 export function kindGuess(d, items, sets = {}) {
 const sup = new Set((sets.support || []).map(x => String(x.id))), pvpS = new Set((sets.pvp || []).map(x => String(x.id)));
 const core = (d.skills || []).filter(s => s.category === 'Dp' && s.equipped && s.level > 0).map(s => String(s.id)); // como coreOf del server: subidas y puestas
 const its = Object.values(items || {});
 const stones = pvpStones(items);
 const lines = its.flatMap(it => [...(it.subStats || []), ...(it.surpassStats || [])].map(m => String(m.id))).filter(id => /^pvp/i.test(id)).length;
-const az = (d.daevanion || [])[5]?.open ?? 0;
 const sig = [];
 let pvp = 0;
 if ((d.equipment || []).some(e => FIERCE.has(String(e.id)))) { pvp += 2; sig.push('Amuleto de batalla feroz'); }
 if (stones >= 8) { pvp++; sig.push(`${stones} piedras de maná de PvP`); }
 if (lines >= 2) { pvp += lines >= 10 ? 2 : 1; sig.push(`${lines} líneas de PvP en el equipo`); }
-if (az >= 90) { pvp++; sig.push(`Azphel con ${az} nodos`); }
 const ps = core.filter(id => pvpS.has(id)).length, ss = core.filter(id => sup.has(id)).length;
 if (ps) { pvp++; sig.push('una estigma de PvP subida'); }
 if (pvp >= 2) return { kind: 'pvp', sig };
@@ -191,6 +196,11 @@ return tidy(e);
 }
 export const pinFirst = (steps, id) => { const i = id ? steps.findIndex(s => s.id === id) : -1; return i < 0 ? steps : [steps[i], ...steps.filter((_, j) => j !== i)]; };
 export const estEmpty = e => !e.si.length && !e.no.length && !EK.some(x => e[x]);
+export function estMig(e) {
+if (e.no?.includes('paso:enc')) e.no = [...e.no.filter(x => x !== 'paso:enc'), 'paso:enc10', 'paso:enc15', 'paso:enc-x'];
+for (const k of EK) if (e[k]?.pin === 'enc') e[k] = { ...e[k], pin: 'enc10' };
+return e;
+}
 const AMP = [[8.8, 0.88], [16.9, 1.69], [32.1, 3.75], [51.4, 6.86], [87.1, 13.07]];
 const WPN = [1, 2], ACC = [10, 11, 12, 13, 14], BRAC = [15, 16], ARMOR = [3, 4, 5, 6, 7, 8, 19];
 const LBL = { 1: 'arma', 2: 'secundaria', 3: 'casco', 4: 'hombreras', 5: 'pechera', 6: 'piernas', 7: 'guantes', 8: 'botas', 19: 'capa', 10: 'collar', 11: 'aro', 12: 'aro', 13: 'anillo', 14: 'anillo', 15: 'brazalete', 16: 'brazalete', 17: 'cinturón', 22: 'amuleto', 23: 'runa', 24: 'runa' };
@@ -202,6 +212,7 @@ const names = slots => { const c = {}; for (const s of slots) c[LBL[s]] = (c[LBL
 const pvpId = id => /^pvp/i.test(String(id));
 const tails = n => { const t = []; for (let i = n.indexOf(' de '); i >= 0; i = n.indexOf(' de ', i + 1)) t.push(n.slice(i + 4)); return t; };
 export function bySet(L) {
+if (EN) return list(L.map(x => `${nm(x)} (${Math.round(x.share * 100)} %)`));
 const cnt = {}, left = [...L], out = [];
 for (const x of L) if (!x.or) for (const t of new Set(tails(x.name))) cnt[t] = (cnt[t] || 0) + 1;
 for (const [t] of Object.entries(cnt).filter(e => e[1] >= 2).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)) {
@@ -218,57 +229,86 @@ const eq = d.equipment || [], by = new Map(eq.map(e => [e.slot, e])), il = d.pro
 const lv = d.profile.level;
 if (lv && lv < LEVEL_CAP) return { low: 1, path: { il, ways: [], roof: il }, steps: [{ id: 'lvl', icon: null, title: `Subí a nivel ${LEVEL_CAP}: seguí la historia`,
 gain: ['la historia da equipo y experiencia', 'cada nivel suma puntos de Daevanion'], cost: `Amplificar, encantar y compararte con los top sirve recién en nivel ${LEVEL_CAP}`, il: 0, dmg: 0, sure: 'seguro' }] };
-const amp = (slots, what) => {
-const L = slots.map(s => by.get(s)).filter(e => e && items[e.slot]?.maxExceedEnchantLevel && (e.exceed || 0) < items[e.slot].maxExceedEnchantLevel);
+const TI = kind === 'pvp' ? Object.fromEntries(Object.entries(top.items || {}).filter(([s]) => +s !== 22)) : top.items || {};
+const has = (e, i) => !!e && [i.id, ...(i.ids || [])].map(String).includes(String(e.id)), isTop = (e, L) => L.some(i => i.share >= 0.25 && has(e, i));
+const repl = e => !!TI[e.slot] && !isTop(e, TI[e.slot]);
+const myT = new Set(eq.flatMap(x => tails(String(x.name || '')))), topT = {};
+for (const L of new Set(Object.values(TI))) if (!(L[1]?.share === L[0].share)) for (const t of new Set(tails(L[0].name))) topT[t] = (topT[t] || 0) + 1;
+const pick = L => {
+const T = L.filter(i => i.share === L[0].share), sc = T.map(i => Math.max(0, ...tails(i.name).map(t => (myT.has(t) ? 100 : 0) + (topT[t] || 0)))), mx = Math.max(...sc);
+return T.length < 2 ? L[0] : mx > 0 && sc.filter(x => x === mx).length === 1 ? T[sc.indexOf(mx)] : { ...T[0], name: T.map(i => i.name).join(' o '), nameEn: T.map(nm).join(' or '), or: 1 };
+};
+const amp = slots => {
+const A = slots.map(s => by.get(s)).filter(e => e && items[e.slot]?.maxExceedEnchantLevel && (e.exceed || 0) < items[e.slot].maxExceedEnchantLevel);
+const keep = A.filter(e => !repl(e)), rep = !keep.length, L = rep ? A : keep;
 if (!L.length) return;
 const lv = Math.min(...L.map(e => e.exceed || 0)), at = L.filter(e => (e.exceed || 0) === lv), n = at.length, [st, kn] = AMP[lv] || AMP.at(-1);
 const tv = at.map(e => top.amp?.[e.slot]).filter(v => v != null), tl = tv.length ? tv.reduce((x, y) => x + y, 0) / tv.length : null;
-return { at, lv, n, st: st * n, kn: kn * n, tl, past: tl != null && lv >= Math.round(tl), tg: tl == null ? [] : [lv >= Math.round(tl) ? `ya estás donde los top (+${fmt(tl)})` : `los top: +${fmt(tl)}`] };
+const tg = rep ? [`${n > 1 ? 'las' : 'la'} vas a cambiar: los top usan ${nm(pick(TI[at[0].slot]))}`] : tl == null ? [] : [lv >= Math.round(tl) ? `ya estás donde los top (+${fmt(tl)})` : `los top: +${fmt(tl)}`];
+return { at, lv, n, st: st * n, kn: kn * n, tl, past: rep || (tl != null && lv >= Math.round(tl)), tg };
 };
 const ampCost = x => `~${Math.round(x.st)} piedras de amplificación y ~${fmt(x.kn)} M de kinah`;
+const lvOf = e => items[e.slot]?.level ?? 86, wAtk = l => l >= 102 ? 14 : l >= 86 ? 12 : l >= 70 ? 10 : 8, aAtk = l => l >= 86 ? 6 : 5;
+const atk = (x, f) => x.at.reduce((t, e) => t + f(lvOf(e)), 0);
 const w = amp(WPN), a = amp(ACC), br = amp(BRAC), r = amp(ARMOR);
-if (w) cand.push({ id: 'amp-arma', icon: w.at[0].icon, title: `Amplificá ${w.n > 1 ? 'el arma y la secundaria' : w.at[0].slot === 1 ? 'el arma' : 'la secundaria'} a +${w.lv + 1}`, gain: [`+${w.n} % de daño`, `+${12 * w.n} de Ataque`, `+${5 * w.n} de nivel de objeto`, ...w.tg],
+if (w) cand.push({ id: 'amp-arma', icon: w.at[0].icon, title: `Amplificá ${w.n > 1 ? 'el arma y la secundaria' : w.at[0].slot === 1 ? 'el arma' : 'la secundaria'} a +${w.lv + 1}`, gain: [`+${w.n} % de daño`, `+${atk(w, wAtk)} de Ataque`, `+${5 * w.n} de nivel de objeto`, ...w.tg],
 cost: ampCost(w), il: 5 * w.n, dmg: w.n / w.st, sure: 'seguro', past: w.past });
-if (a) cand.push({ id: 'amp-acc', icon: a.at[0].icon, title: `Amplificá ${names(a.at.map(e => e.slot))} a +${a.lv + 1}`, gain: [`+${fmt(0.5 * a.n)} % de daño`, `+${6 * a.n} de Ataque`, `+${5 * a.n} de nivel de objeto`, ...a.tg],
+if (a) cand.push({ id: 'amp-acc', icon: a.at[0].icon, title: `Amplificá ${names(a.at.map(e => e.slot))} a +${a.lv + 1}`, gain: [`+${fmt(0.5 * a.n)} % de daño`, `+${atk(a, aAtk)} de Ataque`, `+${5 * a.n} de nivel de objeto`, ...a.tg],
 cost: ampCost(a), il: 5 * a.n, dmg: (0.5 * a.n) / a.st, sure: 'seguro', past: a.past });
 if (br) cand.push({ id: 'amp-brac', icon: br.at[0].icon, title: `Amplificá ${names(br.at.map(e => e.slot))} a +${br.lv + 1}`,
-gain: [`+${br.at.reduce((t, e) => t + ((items[e.slot]?.level || 0) >= 86 ? 6 : 5), 0)} de Ataque`, `+${fmt(0.5 * br.n)} % de tolerancia a daño`, `+${5 * br.n} de nivel de objeto`, ...br.tg],
+gain: [`+${br.at.reduce((t, e) => t + aAtk(items[e.slot]?.level || 0), 0)} de Ataque`, `+${fmt(0.5 * br.n)} % de tolerancia a daño`, `+${5 * br.n} de nivel de objeto`, ...br.tg],
 cost: ampCost(br), il: 5 * br.n, dmg: 0, sure: 'seguro', past: br.past });
 if (r) cand.push({ id: 'amp-arm', icon: r.at[0].icon, title: `Amplificá ${r.n > 4 ? 'la armadura' : names(r.at.map(e => e.slot))} a +${r.lv + 1}`, gain: [`+${fmt(0.5 * r.n)} % de tolerancia a daño y de vida`, `+${5 * r.n} de nivel de objeto`, ...r.tg],
 cost: ampCost(r), il: 5 * r.n, dmg: 0, sure: 'seguro', past: r.past });
-const enc = eq.filter(e => !isArcana(e.slot) && items[e.slot]?.maxEnchantLevel > (e.enchant || 0));
-const encIl = enc.reduce((s, e) => s + items[e.slot].maxEnchantLevel - (e.enchant || 0), 0);
-const encTo = new Set(enc.map(e => items[e.slot].maxEnchantLevel)), encLong = new Set(enc.map(e => LBL[e.slot])).size > 3, encD = enc.map(e => `${LBL[e.slot]} +${e.enchant || 0} → +${items[e.slot].maxEnchantLevel}`).join(' · ');
-if (enc.length) cand.push({ id: 'enc', icon: enc[0].icon, title: encLong ? `Terminá de encantar ${enc.length} piezas${encTo.size === 1 ? ` a +${[...encTo][0]}` : ''}` : `Terminá de encantar ${names(enc.map(e => e.slot))}`, gain: [`+${encIl} de nivel de objeto`, 'más stats de la pieza'],
-...(encLong ? { detail: encD } : { cost: encD }), il: encIl, dmg: 0.2 / Math.max(1, encIl), sure: 'seguro', cheap: 1 });
+const GEAR = [...WPN, ...ARMOR, ...ACC, ...BRAC], XTRA = [17, 22, 23, 24], mxE = e => items[e.slot]?.maxEnchantLevel || 0, en = e => e.enchant || 0;
+const encD = (L, from, to) => L.map(e => `${LBL[e.slot]} +${from(e)} → +${to(e)}`).join(' · ');
+const encN = L => new Set(L.map(e => LBL[e.slot])).size > 3 ? `${L.length} piezas` : names(L.map(e => e.slot));
+const to10 = e => Math.min(10, mxE(e)), e10 = eq.filter(e => GEAR.includes(e.slot) && en(e) < to10(e)), e10Il = e10.reduce((s, e) => s + to10(e) - en(e), 0);
+if (e10.length) cand.push({ id: 'enc10', icon: e10[0].icon, title: `Encantá ${encN(e10)} a +10`, gain: [`+${e10Il} de nivel de objeto`, 'más stats de la pieza'],
+cost: 'Hasta +10 no falla: piedras de encantamiento y kinah (~775 mil por pieza de 86)', detail: encD(e10, en, to10), il: e10Il, dmg: 0.2 / Math.max(1, e10Il), sure: 'seguro', cheap: 1 });
+const e15A = eq.filter(e => GEAR.includes(e.slot) && mxE(e) > 10 && en(e) < mxE(e)), e15 = e15A.filter(e => !repl(e)), repN = e15A.length - e15.length;
+const e15Il = e15.reduce((s, e) => s + mxE(e) - Math.max(10, en(e)), 0), e15To = new Set(e15.map(mxE));
+if (e15.length) cand.push({ id: 'enc15', icon: e15[0].icon, title: `Llevá ${encN(e15)} ${e15To.size === 1 ? `a +${[...e15To][0]}` : 'a su tope'}`, gain: [`+${e15Il} de nivel de objeto`, ...(repN ? [`sin ${repN > 1 ? `las ${repN} piezas` : 'la pieza'} que vas a cambiar`] : [])],
+cost: 'Puede fallar: ~12 M de kinah y ~130 mil piedras por pieza de 86, en promedio', detail: encD(e15, e => Math.max(10, en(e)), mxE), il: e15Il, dmg: 0.1 / Math.max(1, e15Il), sure: 'estimado' });
+const ex = eq.filter(e => XTRA.includes(e.slot) && en(e) < mxE(e)), exIl = ex.reduce((s, e) => s + mxE(e) - en(e), 0), fierce = e => e.slot === 22 && FIERCE.has(String(e.id));
+if (ex.length) {
+const rn = ex.filter(e => e.slot >= 23), sc = ex.filter(e => e.slot < 23 && !fierce(e));
+const why = [...(rn.length ? [rn.length > 1 ? 'las runas bajan un nivel si fallan' : 'la runa baja un nivel si falla'] : []), ...(sc.length ? [`${names(sc.map(e => e.slot))}: un pergamino por intento`] : []), ...(ex.some(fierce) ? ['amuleto feroz: pergaminos de la tienda del Abismo (10 mil a 150 mil PA cada uno)'] : [])];
+cand.push({ id: 'enc-x', icon: ex[0].icon, title: `Encantá ${names(ex.map(e => e.slot))}`, gain: [`+${exIl} de nivel de objeto`], cost: why.join(' · ').replace(/^./, c => c.toUpperCase()),
+detail: encD(ex, en, mxE), il: exIl, dmg: 0.05, sure: 'estimado' });
+}
 const arc = eq.filter(e => isArcana(e.slot) && items[e.slot]?.maxEnchantLevel > (e.enchant || 0));
-const arcIl = arc.reduce((s, e) => s + items[e.slot].maxEnchantLevel - (e.enchant || 0), 0);
-if (arc.length) cand.push({ id: 'arc', icon: arc[0].icon, title: `Subí ${arc.length > 1 ? `tus ${arc.length} Arcanas` : 'la Arcana'} a +${items[arc[0].slot].maxEnchantLevel}`, gain: [`+${arcIl} de nivel de objeto`, `+${pl(arcIl, 'nivel', 'niveles')} de skill`],
-cost: 'Cada nivel suma +1 a una de sus líneas de skill', il: arcIl, dmg: 0.1, sure: 'seguro', cheap: 1 });
+const arcIl = arc.reduce((s, e) => s + items[e.slot].maxEnchantLevel - (e.enchant || 0), 0), arcLow = arc.every(e => ['Common', 'Rare'].includes(items[e.slot].grade));
+if (arc.length) cand.push({ id: 'arc', icon: arc[0].icon, title: `Subí ${arc.length > 1 ? `tus ${arc.length} Arcanas` : 'la Arcana'} a +${items[arc[0].slot].maxEnchantLevel}`, gain: [`+${arcIl} de nivel de objeto`, `hasta +${pl(arcIl, 'nivel', 'niveles')} de skill`],
+cost: arcLow ? 'Arcanas de entrenamiento, sin fallo: en Comunes y Raras, poca experiencia' : 'Arcanas de entrenamiento, sin fallo: una Única de +0 a +5 son ~93.000 de experiencia', il: arcIl, dmg: 0.1, sure: 'estimado', ...(arcLow ? { cheap: 1 } : {}) });
+const msE = eq.map(e => [e, (items[e.slot]?.magicStoneSlotCount || 0) - (items[e.slot]?.magicStoneStat || []).length]).filter(x => x[1] > 0), msF = msE.reduce((t, x) => t + x[1], 0);
+if (msF) cand.push({ id: 'ms-fill', icon: msE[0][0].icon, title: `Llená ${msF > 1 ? `${msF} ranuras` : 'una ranura'} de piedras de maná`, gain: [`+${msF} de nivel de objeto`, encN(msE.map(x => x[0])).replace(/^./, c => c.toUpperCase()), 'el doble si la línea sale rara'],
+cost: 'Piedras de maná Menores: se comercian (drop en Verteron y Altgard)', ...(msE.some(x => repl(x[0])) ? { detail: 'En lo que vas a cambiar, solo Menores: la Transferencia borra las piedras de maná' } : {}), il: msF, dmg: 0.3, sure: 'seguro', cheap: 1 });
 const hands = [1, 2].map(s => ({ s, e: by.get(s), it: items[s] })).filter(x => x.e && x.it?.godStoneSlotCount);
 const gEmpty = hands.filter(x => x.it.godStoneSlotCount > (x.it.godStoneStat || []).length), myF = hands.flatMap(x => (x.it.godStoneStat || []).map(g => godFam(g.icon)).filter(Boolean));
 if (gEmpty.length || myF.length > new Set(myF).size) {
-const G = top.gods || [], g0 = G.find(x => !myF.includes(x.f)), gr = G[0]?.grade || 'Legend', gil = gEmpty.length * (GS[gr] || 0), two = gEmpty.length > 1;
+const G = top.gods || [], g0 = G.find(x => !myF.includes(x.f)), tgr = G[0]?.grade, gil = gEmpty.length * GS.Rare, two = gEmpty.length > 1;
 cand.push({ id: 'gs', icon: (gEmpty[0] || hands.at(-1)).e.icon, title: gEmpty.length ? `Poné una piedra sagrada en ${two ? 'el arma y la secundaria' : gEmpty[0].s === 1 ? 'el arma' : 'la secundaria'}` : 'Dos piedras sagradas iguales: cambiá una',
-gain: [gEmpty.length ? `+${gil} de nivel de objeto con ${two ? 'dos' : 'una'} ${(GR_F[gr] || gr).toLowerCase()}${two ? 's' : ''}` : 'dos iguales aplican un solo efecto', ...(g0 ? [`los top: ${GOD[g0.f]?.[0] || g0.stoneEn} (${g0.k} de ${g0.of})`] : [])],
-cost: 'Una piedra sagrada', il: gil, dmg: 0.3, sure: 'seguro', cheap: 1 });
+gain: [gEmpty.length ? `+${gil} de nivel de objeto con ${two ? 'dos raras' : 'una rara'}` : 'dos iguales aplican un solo efecto', ...(!g0 ? [] : (g0.share ?? g0.k / g0.of) < 0.25 ? ['los top no coinciden'] : [`los top: ${godN(g0.f) || g0.stoneEn} (${g0.k} de ${g0.of})${tgr && tgr !== 'Rare' ? `, ${(GR_F[tgr] || tgr).toLowerCase()}: cara` : ''}`])],
+cost: two ? 'Dos piedras sagradas raras de efectos distintos' : 'Una piedra sagrada rara', il: gil, dmg: 0.3, sure: 'seguro', cheap: 1 });
 }
 const GSV = ['Rare', 'Legend', 'Unique'], TG = top.gods || [];
 const gUp = hands.flatMap(x => (x.it.godStoneStat || []).map(g => ({ g, f: godFam(g.icon) }))).map(o => ({ ...o, to: (TG.find(t => t.f === o.f) || TG[0])?.grade }))
 .filter(o => o.f && GSV.includes(o.g.grade) && GSV.includes(o.to) && GR_N[o.g.grade] < GR_N[o.to]);
 if (gUp.length) {
 const upIl = gUp.reduce((t, o) => t + GS[o.to] - GS[o.g.grade], 0), toS = new Set(gUp.map(o => o.to)), toF = gr => (GR_F[gr] || gr).toLowerCase();
-cand.push({ id: 'gs-up', icon: hands[0].e.icon, title: gUp.length > 1 ? `Subí tus ${gUp.length} piedras sagradas${toS.size === 1 ? ` a ${toF(gUp[0].to)}` : ' de grado'}` : `Subí tu piedra sagrada (${GOD[gUp[0].f]?.[0] || 'la tuya'}) a ${toF(gUp[0].to)}`,
-gain: [`+${upIl} de nivel de objeto`, 'el mismo efecto, más fuerte'], cost: 'Una piedra sagrada del mismo efecto en ese grado', il: upIl, dmg: 0.2, sure: 'seguro', cheap: 1 });
+cand.push({ id: 'gs-up', icon: hands[0].e.icon, title: gUp.length > 1 ? `Subí tus ${gUp.length} piedras sagradas${toS.size === 1 ? ` a ${toF(gUp[0].to)}` : ' de grado'}` : `Subí tu piedra sagrada (${godN(gUp[0].f) || 'la tuya'}) a ${toF(gUp[0].to)}`,
+gain: [`+${upIl} de nivel de objeto`, 'el mismo efecto, más fuerte'], cost: `Una piedra sagrada ${toS.size === 1 ? toF(gUp[0].to) : 'de más grado'} del mismo efecto: cara`, il: upIl, dmg: 0.2, sure: 'seguro' });
 }
 const pvMs = kind === 'pvp' ? [] : eq.map(e => [e, (items[e.slot]?.magicStoneStat || []).filter(m => pvpId(m.id)).length]).filter(x => x[1]);
 const msN = pvMs.reduce((t, x) => t + x[1], 0);
 if (msN && !mine.has('ms')) {
 const c = {}, hyb = hybrid(d, items);
-if (!(kind === 'support' && top.cls)) for (const [e, n] of pvMs) { const st = (top.ms?.[e.slot] || []).find(x => !pvpId(x.id)); if (st) c[st.name] = (c[st.name] || 0) + n; }
+if (!(kind === 'support' && top.cls)) for (const [e, n] of pvMs) { const st = (top.ms?.[e.slot] || []).find(x => !pvpId(x.id)); if (st) c[nm(st)] = (c[nm(st)] || 0) + n; }
 const best = Object.entries(c).sort((x, y) => y[1] - x[1])[0]?.[0];
+const rich = pvMs.some(([e]) => (items[e.slot]?.magicStoneStat || []).some(m => m.grade === 'Legend' || m.grade === 'Unique'));
 cand.push({ id: 'ms', icon: pvMs[0][0].icon, title: hyb ? (msN > 1 ? `Tenés ${msN} piedras de maná PvP` : 'Tenés una piedra de maná PvP') : msN > 1 ? `Cambiá tus ${msN} piedras de maná PvP` : 'Cambiá tu piedra de maná PvP', gain: ['solo suman contra jugadores', ...(hyb ? ['Si también hacés PvP, dejalas'] : []), ...(best ? [`los top ponen ${best}`] : [])],
-cost: `${names(pvMs.map(x => x[0].slot)).replace(/^./, ch => ch.toUpperCase())}: piedras de maná, de lo más barato para mejorar`, il: 0, dmg: 0.3, sure: 'seguro', cheap: 1, past: hyb, ch: 'ms' });
+cost: `${names(pvMs.map(x => x[0].slot)).replace(/^./, ch => ch.toUpperCase())}: re-grabar puede cambiar las otras líneas de la pieza`, il: 0, dmg: 0.3, sure: 'estimado', ...(rich ? {} : { cheap: 1 }), past: hyb, ch: 'ms' });
 }
 const parts = skillParts(d, items, boards), daeN = [], tD = top.dae && Object.values(top.dae).some(x => x?.nodes?.length) ? top.dae : null;
 for (const b of tD ? (d.daevanion || []).slice(0, 4) : d.daevanion || []) {
@@ -287,9 +327,9 @@ return { s, l, tl, core, T: core ? (SPEC[s.category] || []).find(t => s.level < 
 .sort((x, y) => (!!y.T - !!x.T) || (OFFBAR.has(String(x.s.id)) - OFFBAR.has(String(y.s.id))) || (y.core - x.core) || (y.tl - x.tl) || y.l.length - x.l.length);
 const pts = daeN.reduce((t, x) => t + x.cost, 0), hd = spec[0], key = spec.filter(x => x.core).slice(0, 4);
 const kN = key.reduce((t, x) => t + x.l.length, 0), restN = skN - kN, nv = n => `+${n} nivel${n > 1 ? 'es' : ''} de skill`;
-cand.push({ id: 'dae', icon: (key[0] || hd)?.s.icon || null, board: 1, T: hd?.T, title: hd?.T ? `${hd.s.name} a ${hd.T}: nueva especialización` : tD ? (daeN.length > 1 ? `Abrí los ${daeN.length} nodos que abren los top` : 'Abrí el nodo que abren los top') : daeN.length > 1 ? `Abrí los ${daeN.length} nodos de skill que te faltan` : 'Abrí el nodo de skill que te falta',
-gain: [...(skN ? [kN ? nv(kN) + (restN ? ` (y ${restN} en otras skills)` : '') : nv(skN)] : []), `+${pts} de nivel de objeto`], skills: key.length ? key.map(x => ({ icon: x.s.icon, name: x.s.name, n: x.l.length, T: x.T })) : undefined,
-cost: `${pts} puntos de Daevanion (cristales: subir de nivel y mazmorras selladas)`, il: pts, dmg: hd?.T ? 0.9 : 0.05, sure: 'seguro', heal: 1 });
+cand.push({ id: 'dae', icon: (key[0] || hd)?.s.icon || null, board: 1, T: hd?.T, title: hd?.T ? `${nm(hd.s)} a ${hd.T}: nueva especialización` : tD ? (daeN.length > 1 ? `Abrí los ${daeN.length} nodos que abren los top` : 'Abrí el nodo que abren los top') : daeN.length > 1 ? `Abrí los ${daeN.length} nodos de skill que te faltan` : 'Abrí el nodo de skill que te falta',
+gain: [...(skN ? [kN ? nv(kN) + (restN ? ` (y ${restN} en otras skills)` : '') : nv(skN)] : []), `+${pts} de nivel de objeto`], skills: key.length ? key.map(x => ({ icon: x.s.icon, name: nm(x.s), n: x.l.length, T: x.T })) : undefined,
+cost: `${pts} cristales de Daevanion: mazmorras selladas, misiones regionales, Grietas y la tienda (Crecimiento). La ficha no muestra cuántos tenés`, il: pts, dmg: hd?.T ? 0.9 : 0.05, sure: 'seguro', heal: 1 });
 }
 const goal = s => {
 const x = parts.get(String(s.id));
@@ -298,8 +338,8 @@ const t = top.get(String(s.id));
 return t == null ? 0 : Math.max(1, Math.min(BASE_CAP, Math.round(t - Math.max(x?.dae || 0, x?.daeMax || 0) - (x?.gear || 0) - (x?.arc || 0))));
 };
 const low = kind === 'support' && top.cls ? [] : (d.skills || []).filter(s => s.category !== 'Dp' && inBar(s) && (parts.get(String(s.id))?.base ?? BASE_CAP) < goal(s)).map(s => ({ s, n: goal(s) - parts.get(String(s.id)).base }));
-if (low.length) cand.push({ id: 'pts', icon: low[0].s.icon, title: `Subí ${low.length > 1 ? `${low.length} skills` : low[0].s.name} con puntos de skill`, gain: [`+${pl(low.reduce((t, x) => t + x.n, 0), 'nivel', 'niveles')} de skill`, ...(top.size ? ['hasta el nivel de los top'] : [])],
-skills: low.slice(0, 4).map(({ s, n }) => ({ icon: s.icon, name: s.name, n })), ids: low.map(x => String(x.s.id)), cost: 'Solo si te quedan puntos: la ficha oficial no muestra cuántos tenés', il: 0, dmg: 0.3, sure: 'estimado', heal: 1 });
+if (low.length) cand.push({ id: 'pts', icon: low[0].s.icon, title: `Subí ${low.length > 1 ? `${low.length} skills` : nm(low[0].s)} con puntos de skill`, gain: [`+${pl(low.reduce((t, x) => t + x.n, 0), 'nivel', 'niveles')} de skill`, ...(top.size ? ['hasta el nivel de los top'] : [])],
+skills: low.slice(0, 4).map(({ s, n }) => ({ icon: s.icon, name: nm(s), n })), ids: low.map(x => String(x.s.id)), cost: 'Solo si te quedan puntos: la ficha oficial no muestra cuántos tenés', il: 0, dmg: 0.3, sure: 'estimado', heal: 1 });
 const ar = (d.daevanion || [])[4];
 if (ar && ar.open < ar.total && il >= 2600 && kind !== 'pvp') cand.push({ id: 'ariel', icon: null, board: 1, title: 'Juntá Fragmentos de Ariel en Expedición difícil', gain: ['daño a jefes y amplificación PvE', `${pl(ar.total - ar.open, 'nodo')} por abrir`],
 cost: '100 fragmentos = 1 cristal de Ariel, hasta 30 por personaje', il: 0, dmg: 0.02, sure: 'estimado' });
@@ -311,47 +351,63 @@ const altOf = new Map((top.stigAlt || []).map(x => [String(x.id), x])), sh = s =
 const others = myStg.filter(s => !sMain.has(String(s.id))).sort((a, b) => sh(a) - sh(b)), out = others.find(s => !myOwn(s)), kept = others.find(myOwn);
 const outA = out ? altOf.get(String(out.id)) : null, outS = outA?.share || 0, missS = (d.skills || []).find(s => String(s.id) === String(miss?.id)), free = myStg.length < stigSlots(lv);
 const of = miss?.of ? ` de ${miss.of} top` : ' % de los top', cnt = x => miss.of ? x?.k ?? 0 : Math.round((x?.share || 0) * 100), swap = !free && out;
-const keep = miss && missS && !free && !out && kept && !(sh(kept) >= miss.share - 0.25) ? `Tu elección: ${kept.name}. Los top usan ${missS.name} (${cnt(miss)}${miss.of ? ` de ${miss.of}` : ' %'})` : '';
+const keep = miss && missS && !free && !out && kept && !(sh(kept) >= miss.share - 0.25) ? `Tu elección: ${nm(kept)}. Los top usan ${nm(missS)} (${cnt(miss)}${miss.of ? ` de ${miss.of}` : ' %'})` : '';
+const frag = (a, b) => { let t = 0; for (let l = a + 1; l <= b; l++) t += l <= 5 ? 1 : l <= 10 ? 2 : l <= 15 ? 4 : 8; return t; };
 const stg = (d.skills || []).filter(s => s.category === 'Dp' && s.equipped && s.level > 0 && (sMain.has(String(s.id)) || myOwn(s))).map(s => {
 const own = !sMain.has(String(s.id)), tl = own ? STIG_CAP : Math.min(STIG_CAP, Math.round(sMain.get(String(s.id)).lvl || 0)), T = SPEC.Dp.find(t => t > s.level && t <= tl);
 return { s, tl, T, to: T || tl, own };
 }).filter(x => x.s.level < x.tl).sort((a, b) => a.own - b.own);
 if (stg.length) {
-const allT = stg.every(x => x.T), oneT = allT && new Set(stg.map(x => x.T)).size === 1, tls = new Set(stg.filter(x => !x.own).map(x => x.tl)), [s0] = stg;
-cand.push({ id: 'stig', icon: s0.s.icon, T: s0.T, title: stg.length > 1 ? `Subí ${stg.length} estigmas ${oneT ? `a ${s0.T}` : allT ? 'a su próxima especialización' : 'al nivel de los top'}` : s0.T ? `${s0.s.name} a ${s0.T}: nueva especialización` : `Subí ${s0.s.name} a ${s0.tl}`,
-gain: [`+${pl(stg.reduce((t, x) => t + x.to - x.s.level, 0), 'nivel', 'niveles')} de estigma`, ...(tls.size === 1 ? [`los top: ${[...tls][0]}`] : [])], skills: stg.slice(0, STIG_SLOTS).map(x => ({ icon: x.s.icon, name: x.s.name, n: x.to - x.s.level, T: x.T })),
-cost: 'Fragmentos de Estigma', il: 0, dmg: 0.5, sure: 'seguro', heal: 1, ...(keep ? { detail: keep, own: 'stig:' + kept.id } : {}) });
+const fN = stg.reduce((t, x) => t + frag(x.s.level, x.to), 0), allT = stg.every(x => x.T), oneT = allT && new Set(stg.map(x => x.T)).size === 1, tls = new Set(stg.filter(x => !x.own).map(x => x.tl)), [s0] = stg;
+cand.push({ id: 'stig', icon: s0.s.icon, T: s0.T, title: stg.length > 1 ? `Subí ${stg.length} estigmas ${oneT ? `a ${s0.T}` : allT ? 'a su próxima especialización' : 'al nivel de los top'}` : s0.T ? `${nm(s0.s)} a ${s0.T}: nueva especialización` : `Subí ${nm(s0.s)} a ${s0.tl}`,
+gain: [`+${pl(stg.reduce((t, x) => t + x.to - x.s.level, 0), 'nivel', 'niveles')} de estigma`, ...(tls.size === 1 ? [`los top: ${[...tls][0]}`] : [])], skills: stg.slice(0, STIG_SLOTS).map(x => ({ icon: x.s.icon, name: nm(x.s), n: x.to - x.s.level, T: x.T })),
+cost: `${pl(fN, 'Fragmento', 'Fragmentos')} de Estigma (el juego da ~300; la mayoría, en la tienda del Abismo por PA)`, il: 0, dmg: 0.5, sure: 'seguro', heal: 1, ...(fN > 40 && !s0.T ? { adj: -15 } : {}), ...(keep ? { detail: keep, own: 'stig:' + kept.id } : {}) });
 }
 if (miss && missS && (free || (out && !(outS >= miss.share - 0.25)))) cand.push({ id: 'stig-swap', icon: missS.icon, ...(swap ? { ch: 'stig:' + out.id } : {}),
-title: swap ? `Probá ${missS.name} en vez de ${out.name}` : free && missS.equipped ? `Subí ${missS.name} (la tenés en ${missS.level || 0})` : `Poné ${missS.name} en tus estigmas`,
-gain: [`${missS.name}: la suben ${cnt(miss)}${of}`, ...(swap ? [`${out.name} (la tenés en ${out.level}): ${cnt(outA)}${miss.of ? ` de ${miss.of}` : ' %'}`] : [])],
-cost: `Fragmentos de Estigma para subirla (los top la llevan a ${Math.round(miss.lvl || STIG_CAP)}; la tenés en ${missS.level || 0})`, il: 0, dmg: 0.4, sure: 'seguro', heal: 1 });
+title: swap ? `Probá ${nm(missS)} en vez de ${nm(out)}` : free && missS.equipped ? `Subí ${nm(missS)} (la tenés en ${missS.level || 0})` : `Poné ${nm(missS)} en tus estigmas`,
+gain: [`${nm(missS)}: la suben ${cnt(miss)}${of}`, ...(swap ? [`${nm(out)} (la tenés en ${out.level}): ${cnt(outA)}${miss.of ? ` de ${miss.of}` : ' %'}`] : [])],
+cost: `${frag(missS.level || 0, Math.round(miss.lvl || STIG_CAP))} Fragmentos de Estigma para llevarla a ${Math.round(miss.lvl || STIG_CAP)} (la tenés en ${missS.level || 0})`, il: 0, dmg: 0.4, sure: 'seguro', heal: 1 });
 const ampAll = eq.reduce((s, e) => s + 5 * Math.max(0, (items[e.slot]?.maxExceedEnchantLevel || 0) - (e.exceed || 0)), 0);
+const encIl = eq.filter(e => !isArcana(e.slot)).reduce((s, e) => s + Math.max(0, mxE(e) - en(e)), 0);
 const daeAll = (d.daevanion || []).slice(0, 4).reduce((s, b) => s + nodesOf(boards[b.id]).filter(n => !n.open).reduce((t, n) => t + (NODE_COST[n.grade] || 0), 0), 0);
 const ways = [['Amplificación', ampAll], ['Encantamiento', encIl], ['Arcanas', arcIl], ['Daevanion (tableros base)', daeAll]].filter(x => x[1] > 0);
 const roof = il + ways.reduce((s, x) => s + x[1], 0);
-const swapG = [], swapCs = new Set(), has = (e, i) => !!e && [i.id, ...(i.ids || [])].map(String).includes(String(e.id)), isTop = (e, L) => L.some(i => i.share >= 0.25 && has(e, i));
-const swapN = eq.filter(e => top.items?.[e.slot] && !isTop(e, top.items[e.slot])).length;
-const myT = new Set(eq.flatMap(x => tails(String(x.name || '')))), topT = {};
-for (const L of new Set(Object.values(top.items || {}))) if (!(L[1]?.share === L[0].share)) for (const t of new Set(tails(L[0].name))) topT[t] = (topT[t] || 0) + 1;
-const pick = L => {
-const T = L.filter(i => i.share === L[0].share), sc = T.map(i => Math.max(0, ...tails(i.name).map(t => (myT.has(t) ? 100 : 0) + (topT[t] || 0)))), mx = Math.max(...sc);
-return T.length < 2 ? L[0] : mx > 0 && sc.filter(x => x === mx).length === 1 ? T[sc.indexOf(mx)] : { ...T[0], name: T.map(i => i.name).join(' o '), or: 1 };
-};
+const swapG = [], swapCs = new Set(), swapN = eq.filter(repl).length;
 for (const e of eq) {
-const L = top.items?.[e.slot], cs = CSLOT[e.slot];
+const L = TI[e.slot], cs = CSLOT[e.slot];
 if (!L || swapCs.has(cs) || isTop(e, L)) continue;
 const twin = eq.find(x => x !== e && CSLOT[x.slot] === cs);
-const it = pick(L);
-swapCs.add(cs); swapG.push({ e, it: has(twin, it) ? { ...it, name: 'un segundo ' + it.name } : it });
+const it = pick(L), same = !!e.name && e.name === it.name;
+swapCs.add(cs); swapG.push({ e, it: has(twin, it) ? { ...it, name: 'un segundo ' + it.name, nameEn: 'un segundo ' + nm(it) } : same ? { ...it, name: it.name + ' de otro grado', nameEn: nm(it) + ' (other grade)' } : it });
+}
+const swapW = swapG.length > 4 ? `los top usan otro set en ${swapN} piezas` : `${list(swapG.map(x => PL[LBL[x.e.slot]] || LBL[x.e.slot])).replace(/^./, c => c.toUpperCase())}: los top usan otras piezas`, swapD = `Los top usan ${bySet(swapG.map(x => x.it))}`;
+const far = !!swapG.length && !!top.il && il < top.il - 300;
+if (far) {
+const low = [...swapG].sort((x, y) => (items[x.e.slot]?.level || 0) - (items[y.e.slot]?.level || 0)), lv0 = items[low[0].e.slot]?.level;
+cand.push({ id: 'cambio', icon: low[0].e.icon, title: swapG.length > 4 ? `Cambiá de equipo: ${swapW}` : `Cambiá ${list(swapG.map(x => PL[LBL[x.e.slot]] || LBL[x.e.slot]))}: los top usan otras`,
+gain: [`los top: ${fmt(top.il)} de nivel de objeto`, ...(lv0 ? [`empezá por ${names(low.slice(0, 3).map(x => x.e.slot))} (nivel ${lv0})`] : [])],
+cost: 'Equipo de mazmorra o crafteo. Una Transferencia pasa el encantamiento; las piedras de maná y la sagrada se pierden', detail: swapD, il: 0, dmg: 0, sure: 'estimado' });
 }
 if (swapG.length && top.il) cand.push({ id: 'gear', icon: swapG[0].e.icon, title: `Tu techo con este equipo: ${fmt(roof)} de nivel de objeto`,
-gain: [`los top: ${fmt(top.il)}`, swapG.length > 4 ? `los top usan otro set en ${swapN} piezas` : `${list(swapG.map(x => PL[LBL[x.e.slot]] || LBL[x.e.slot])).replace(/^./, c => c.toUpperCase())}: los top usan otras piezas`],
-cost: 'Es lo que sigue cuando ya mejoraste lo que tenés', detail: `Los top usan ${bySet(swapG.map(x => x.it))}`, il: 0, dmg: 0, sure: 'seguro' });
+gain: [`los top: ${fmt(top.il)}`, swapW], cost: 'Antes de llevar a +15 o amplificar lo que tenés, mirá si lo vas a cambiar', detail: swapD, il: 0, dmg: 0, sure: 'seguro' });
+if (kind === 'pvp') {
+const amu = by.get(22), amuC = 'Se consigue Raro y se sube: +10 → Épico → +10 → Único, con pergaminos de la tienda del Abismo (PA, el precio sube)';
+if (amu && !FIERCE.has(String(amu.id))) cand.push({ id: 'pvp-amu', icon: amu.icon, title: 'Poné el Amuleto de batalla feroz para PvP',
+gain: ['el único amuleto con Amplificación de daño PvP', 'cambialo por el tuyo antes de pelear contra jugadores'], cost: amuC, il: 0, dmg: 0.5, sure: 'seguro', ...(il < 2000 ? { adj: -26 } : {}) });
+else if (amu && items[22]?.grade && items[22].grade !== 'Unique') cand.push({ id: 'pvp-amu', icon: amu.icon, title: 'Subí el Amuleto de batalla feroz a Único',
+gain: ['de 10 % (Raro) a 20 % (Único) de Amplificación de daño PvP'], cost: amuC, il: 0, dmg: 0.5, sure: 'seguro' });
+const pvN = pvpStones(items), msSl = eq.filter(e => items[e.slot]?.magicStoneSlotCount);
+if (pvN < 8 && msSl.length) cand.push({ id: 'pvp-ms', icon: msSl[0].icon, title: pvN ? `Sumá piedras de maná PvP (tenés ${pvN})` : 'Poné piedras de maná PvP',
+gain: ['solo suman contra jugadores'], cost: 'Piedras de maná abismales (tienda del Abismo, 1.000 PA la Menor); re-grabar pisa tus líneas JcE', il: 0, dmg: 0.3, sure: 'estimado' });
+const az = (d.daevanion || [])[5], azN = az ? nodesOf(boards[az.id]).filter(n => !n.open && n.grade === 'Unique' && /JcJ|PvP/i.test((n.effectList || []).map(x => x.desc).join(' '))) : [];
+const azP = azN.reduce((t, n) => t + (NODE_COST[n.grade] || 0), 0);
+if (azN.length) cand.push({ id: 'pvp-az', icon: null, board: 1, title: azN.length > 1 ? `Abrí los ${azN.length} nodos únicos PvP de Azphel` : 'Abrí el nodo único PvP de Azphel',
+gain: ['amplificación y tolerancia a daño PvP', `${pl(azP, 'punto', 'puntos')} de Daevanion`], cost: `${pl(azP, 'cristal', 'cristales')} de Azphel (10.000 PA cada uno en la tienda del Abismo, o el Monolito)`, il: azP, dmg: 0.2, sure: 'seguro' });
+}
 const P = kind === 'support'
-? { dae: 100, pts: 90, gs: 88, 'gs-up': 87, ms: 86, stig: 85, arc: 80, 'stig-swap': 75, enc: 70, 'amp-acc': 60, 'amp-arma': 55, ariel: 40, 'amp-brac': 25, 'amp-arm': 20 }
-: { 'amp-acc': 100, 'amp-arma': 100, gs: 92, 'gs-up': 91, ms: 90, stig: 85, dae: 80, 'stig-swap': 75, enc: 70, arc: 60, pts: 50, ariel: 40, 'amp-brac': kind === 'pvp' ? 45 : 30, 'amp-arm': kind === 'pvp' ? 35 : 10 };
-const score = c => P[c.id] + (c.id.startsWith('amp') ? c.dmg * 100 : 0) - (c.id === 'dae' && !c.T ? 40 : 0) - (c.past ? 70 : 0);
+? { dae: 100, 'ms-fill': 95, pts: 90, cambio: 89, gs: top.cls ? 60 : 88, enc10: 87, 'gs-up': 35, ms: 86, stig: 85, arc: 80, 'stig-swap': 75, enc15: 45, 'enc-x': 30, 'amp-acc': 60, 'amp-arma': 55, ariel: 40, 'amp-brac': 25, 'amp-arm': 20 }
+: { 'pvp-amu': 96, 'pvp-ms': 89, 'pvp-az': 84, 'ms-fill': 97, cambio: 95, enc10: 93, gs: 92, 'gs-up': 35, ms: 90, 'amp-arma': 76, stig: 85, dae: 80, 'stig-swap': 75, arc: 70, enc15: 45, pts: 44, ariel: 40, 'amp-acc': 30, 'enc-x': 25, 'amp-brac': kind === 'pvp' ? 45 : 30, 'amp-arm': kind === 'pvp' ? 35 : 10 };
+const score = c => P[c.id] + (c.adj || 0) + (c.id.startsWith('amp') ? c.dmg * 100 : 0) - (c.id === 'dae' && !c.T ? 40 : 0) - (c.past ? 70 : 0);
 const ord = cand.filter(c => c.id !== 'gear').sort((x, y) => score(y) - score(x)), gear = cand.find(c => c.id === 'gear');
 return { steps: gear ? [...ord, gear] : ord, path: { il, ways, roof } };
 }

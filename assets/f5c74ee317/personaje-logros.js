@@ -51,21 +51,23 @@ return { f, man, race, eq, prog, progSrc, how, titleOf, owned, mine };
 /* ---------- formato ---------- */
 const lang = () => gameLang() === 'en' ? 'en' : 'es';
 const num = v => new Intl.NumberFormat(lang() === 'en' ? 'en-US' : 'es-AR', { maximumFractionDigits: 2 }).format(v);
-function stat(D, k, v) {
+function statKV(D, k, v) {
 const s = D.T.stats[k];
-if (!s) return `${k} +${v}`;
-return `${gname({ name: s[0], nameEn: s[1] })} +${num(s[2] ? v / 100 : v)}${s[2] === 1 ? '%' : ''}`;   // 1: ÷100 con %, 2: ÷100 sin % (vigor)
+if (!s) return [k, `+${v}`];
+return [gname({ name: s[0], nameEn: s[1] }), `+${num(s[2] ? v / 100 : v)}${s[2] === 1 ? '%' : ''}`];   // 1: ÷100 con %, 2: ÷100 sin % (vigor)
 }
-const stats = (D, o) => Object.entries(o || {}).sort((a, b) => (D.T.stats[b[0]]?.[2] === 1) - (D.T.stats[a[0]]?.[2] === 1)).map(([k, v]) => stat(D, k, v));
+const kvs = (D, o) => Object.entries(o || {}).sort((a, b) => (D.T.stats[b[0]]?.[2] === 1) - (D.T.stats[a[0]]?.[2] === 1)).map(([k, v]) => statKV(D, k, v));
+const stats = (D, o) => kvs(D, o).map(x => x.join(' '));
 const achTxt = (e, race) => {
 const a = race === 'd' && e.achAsmo ? gname({ name: e.achAsmo, nameEn: e.achAsmoEn }) : gname(e, 'ach');
 return a ? `${a}${e.steps > 1 ? ' ' + ROMAN[e.step] : ''}` : '';
 };
-const bar = (v, of, label) => `<span class="lg-bar" role="img" aria-label="${esc(`${label}: ${v} de ${of}`)}"><i style="--w:${Math.min(100, Math.round(v / of * 100))}%"></i></span>`;
-const HOW = { oficial: 'Detectado: lo tenés equipado', titulo: 'Detectado: tenés el título', estatua: 'Detectado: está en tu Panteón', vos: 'Lo marcaste vos' };
-const check = (id, h, what = 'Ya lo tengo') => h && h !== 'vos'
-? `<span class="lg-det" title="${esc(HOW[h])}">${ico('i-check')}${h === 'estatua' ? 'Puesta' : 'Detectado'}</span>`
-: `<button type="button" class="lg-ck" data-lgck="${esc(id)}" aria-pressed="${h === 'vos'}">${ico('i-check')}${h === 'vos' ? 'Hecho' : what}</button>`;
+const meter = (v, of, label, cls = '') => `<span class="meter${cls}" role="img" aria-label="${esc(`${label}: ${v} de ${of}`)}"><i style="--p:${Math.min(1, v / of || 0).toFixed(3)}"></i></span>`;
+const HOW = { oficial: 'Detectado: lo tenés equipado', titulo: 'Detectado: tenés el título', estatua: 'Puesta en tu Panteón', vos: 'Lo marcaste vos' };
+const check = (id, h, label) => `<label class="lg-ck"><input type="checkbox" data-lgck="${esc(id)}"${h ? ' checked' : ''}${h && h !== 'vos' ? ' disabled' : ''} aria-label="${esc(label)}"></label>`;
+const det = h => h && h !== 'vos' ? `<small class="lg-det">${HOW[h]}</small>` : '';
+const table = kv => kv.length ? `<dl class="lg-gv">${kv.map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '';
+const icon = (n, sz, cls = '') => `<span class="ic${cls}">${gimg(n, sz)}</span>`;
 /* ---------- vista ---------- */
 let OPEN = { all: false, cat: '', miss: false };
 export async function view(box, c) {
@@ -79,62 +81,65 @@ function paint(box, c, D) {
 const S = state(c, D), { L } = D, ref = c.ref;
 const ti = c.d.titles || {}, cats = ti.categories || [];
 const ownBy = slot => S.f ? D.titles.filter(t => t.slot === slot && S.mine(t) && S.owned(t)).length : null;
-const rings = SLOTS.map(([slot, cat, es, icon]) => {
+const rings = SLOTS.map(([slot, cat, es, ic]) => {
 const off = cats.find(x => x.category === cat), have = off?.owned ?? ownBy(slot), of = off?.total ?? D.T.cats[{ a: 'attack', d: 'defense', u: 'utility' }[slot]];
 const eq = S.eq.find(t => t.category === cat), ct = eq && D.byId.get(+eq.id);
-const name = ct ? gname(ct) : eq ? gname(eq) : '', q = have != null ? Math.round(have / of * 100) : 0;
-const ef = ct ? stats(D, ct.equip) : eq ? gname(eq, 'effects') || [] : [], own = ct ? stats(D, ct.own) : eq ? gname(eq, 'ownedEffects') || [] : [];
+const name = ct ? gname(ct) : eq ? gname(eq) : '';
+const ef = (ct ? stats(D, ct.equip) : eq ? gname(eq, 'effects') || [] : []).join(' · ');
 return `<li class="lg-r" data-cat="${slot}">
-<span class="lg-rr" style="--q:${q}">${gimg(icon, 34, 'lg-ri', ARMORY)}</span>
-<span class="lg-rt"><b>${esc(es)}</b><small>${have != null ? `${have} de ${of}` : `${of} en total`}</small></span>
-<span class="lg-re${ct ? ' g-' + GRADE_CLS[ct.grade] : ''}">${eq ? `<b class="lg-en">${esc(name)}</b><small>${esc(ef.join(' · '))}</small>${own.length ? `<small class="lg-own">Siempre: ${esc(own.join(' · '))}</small>` : ''}` : '<small>Sin título equipado</small>'}</span></li>`;
+<p class="lg-rh">${gimg(ic, 22, 'lg-ri', ARMORY)}<span>${esc(es)}</span><small class="lg-rt">${have != null ? `${have} de ${of}` : `${of} en total`}</small></p>
+${meter(have || 0, of, es)}
+<p class="lg-re">${eq ? `<b class="lg-en">${esc(name)}</b><small title="${esc(ef)}">${esc(ef)}</small>` : '<small>Sin título equipado</small>'}</p></li>`;
 }).join('');
 const imp = L.important.filter(e => !(e.title && !S.titleOf(e)));
 const pend = imp.filter(e => !S.how(e) && !S.man[e.id]);
 const top = pend.slice(0, 6), done = imp.length - pend.length;
-const card = e => {
+const mark = imp.filter(e => S.how(e) === 'vos');          // los que marcaste: abajo, en un renglón, para poder desmarcarlos
+const row = e => {
 const t = S.titleOf(e), nm = t ? gname(t) : gname(e), alt = gameLang() !== 'en' ? '' : t ? galt(t) : galt(e);
-const gives = e.kind === 'statue' ? stats(D, e.stats) : t ? stats(D, t.equip).slice(0, 3) : [];
-const always = t ? stats(D, t.own) : [];
-const extra = (e.gives || []).filter(g => !/^Título/.test(g.name));
+const gives = e.kind === 'statue' ? kvs(D, e.stats) : t ? kvs(D, t.equip).slice(0, 3) : [];
+const extra = Object.values((e.gives || []).filter(g => !/^Título/.test(g.name)).reduce((m, g) => (m[g.name] = m[g.name] ? { ...g, qty: m[g.name].qty + g.qty } : g, m), {}));
 const pv = e.prog && S.prog[e.prog.src], g = e.prog?.goal;
 const claim = pv != null && pv >= g;
-const how = achTxt(e, S.race), goal = gname(e, 'goal');
-return `<li class="lg-c t${e.tier}" data-lg="${esc(e.id)}">
-${gimg(e.kind === 'statue' && S.race === 'd' && e.id === 'kibelisk' ? 'icon_AD_statueS_D_c_TeleportArtifact_D_01' : e.icon, 52, 'lg-ci')}
+const h = S.how(e), goal = gname(e, 'goal') || achTxt(e, S.race);
+const note = [e.scope === 'server' && 'compartido en el server', S.progSrc[e.prog?.src] === 'pets' && 'de tu colección en Pets'].filter(Boolean).map(x => ' · ' + x).join('');
+return `<li class="lg-c${h ? ' on' : ''}" data-lg="${esc(e.id)}">
+${check(e.id, h, `Ya lo tengo: ${nm}`)}
+${icon(e.kind === 'statue' && S.race === 'd' && e.id === 'kibelisk' ? 'icon_AD_statueS_D_c_TeleportArtifact_D_01' : e.icon, 48)}
 <div class="lg-cb">
-<b class="lg-cn${t ? ' g-' + GRADE_CLS[t.grade] : ''}">${esc(nm)}</b>${alt ? `<small class="lg-alt">${esc(alt)}</small>` : ''}
-<ul class="lg-gv">${gives.map(x => `<li>${esc(x)}</li>`).join('')}${always.length ? `<li class="lg-al">Siempre: ${esc(always.join(' · '))}</li>` : ''}${extra.length ? `<li class="lg-x">${extra.map(x => gimg(x.icon, 18, 'lg-xi') + esc(`${x.qty > 1 ? x.qty + ' × ' : ''}${gname(x)}`)).join(' ')}</li>` : ''}</ul>
-<p class="lg-how">${how ? `<b>${esc(how)}</b>: ` : ''}${esc(goal)}</p>
-${pv != null ? `<div class="lg-pg${claim ? ' ok' : ''}">${bar(pv, g, PROG[e.prog.src])}<small>${claim ? '¡Ya cumplís! Reclamalo en el Diario y usá el ítem de título.' : `${PROG[e.prog.src]}: ${X.nf(pv)} de ${X.nf(g)}`}${e.scope === 'server' ? ' <em class="tag">compartido en el server</em>' : ''}${S.progSrc[e.prog.src] === 'pets' ? ' <em class="tag">de tu colección en Pets</em>' : ''}</small></div>` : ''}
-<small class="lg-why">${esc(e.why)}${e.season ? ' <em class="tag">temporada</em>' : ''}</small>
+<small class="lg-why">${esc(e.why)}</small>
+<b class="lg-cn">${esc(nm)}</b>${alt ? `<small class="lg-alt">${esc(alt)}</small>` : ''}
+<p class="lg-how">${esc(goal)}</p>
+${pv != null ? `<div class="lg-pg${claim ? ' ok' : ''}">${meter(pv, g, PROG[e.prog.src])}<small>${claim ? '¡Ya cumplís! Reclamalo en el Diario y usá el ítem de título.' : `${PROG[e.prog.src]}: ${X.nf(pv)} de ${X.nf(g)}`}${note}</small></div>` : ''}
+${extra.length ? `<p class="lg-x">${extra.map(x => `<span>${icon(x.icon, 28)}${esc(`${x.qty > 1 ? '×' + x.qty + ' ' : ''}${gname(x)}`)}</span>`).join('')}</p>` : ''}
 </div>
-${check(e.id, S.how(e))}</li>`;
+${table(gives)}</li>`;
 };
 const odDone = L.od.filter(o => S.how(o)), odN = odDone.reduce((s, o) => s + o.qty, 0), odOf = L.od.reduce((s, o) => s + o.qty, 0);
-const odRows = L.od.map(o => { const h = S.how(o); return `<li class="lg-or${h ? ' on' : ''}" data-od="${esc(o.id)}"><span><b>${esc(achTxt(o, S.race))}</b><small>${esc(gname(o, 'goal'))}</small></span>${check(o.id, h, `+${o.qty}`)}</li>`; }).join('');
-const pan = L.pantheon.map(p => { const h = S.how(p); return `<li class="lg-p${h ? ' on' : ''}" data-pan="${esc(p.id)}">${gimg(S.race === 'd' && p.id === 'kibelisk' ? 'icon_AD_statueS_D_c_TeleportArtifact_D_01' : p.icon, 44, 'lg-pi')}
-<span class="lg-pb"><b>${esc(gname(p))}</b><small class="lg-ps">${esc(stats(D, p.stats).join(' · '))}</small><small>${esc(achTxt(p, S.race))}: ${esc(gname(p, 'goal'))}</small></span>${check(p.id, h, 'La tengo')}</li>`; }).join('');
+const odRows = L.od.map(o => { const h = S.how(o), a = achTxt(o, S.race); return `<li class="lg-or${h ? ' on' : ''}" data-od="${esc(o.id)}">${check(o.id, h, `Hecho: ${a}`)}<span><b>${esc(a)}</b><small>${esc(gname(o, 'goal'))}</small>${det(h)}</span><small class="lg-oq">+${o.qty}</small></li>`; }).join('');
+const pan = L.pantheon.map(p => { const h = S.how(p), nm = gname(p); return `<li class="lg-p${h ? ' on' : ''}" data-pan="${esc(p.id)}">${check(p.id, h, `La tengo: ${nm}`)}
+${icon(S.race === 'd' && p.id === 'kibelisk' ? 'icon_AD_statueS_D_c_TeleportArtifact_D_01' : p.icon, 48)}
+<div class="lg-cb"><b class="lg-cn">${esc(nm)}</b><p class="lg-how">${esc(gname(p, 'goal'))}</p>${det(h)}</div>${table(kvs(D, p.stats))}</li>`; }).join('');
 const panN = L.pantheon.filter(p => S.how(p)).length;
 const nMan = Object.keys(S.man).length, off = ti.owned != null;
-const src = `<p class="lg-src">${[off && `<b>${X.nf(ti.owned)}</b> de ${X.nf(ti.total)} títulos`,
-S.f ? `${off ? 'archivo' : 'Archivo'} cargado ${ago(S.f.at)} · <button type="button" class="linkbtn" data-lgimp>Actualizar</button>` : `<button type="button" class="linkbtn" data-lgimp>Cargá tu archivo</button> para ver cuáles te faltan`,
-nMan && `${nMan} marcado${nMan > 1 ? 's' : ''} a mano`].filter(Boolean).join(' · ')}</p>`;
+const meta = [S.f && `${off ? 'archivo' : 'Archivo'} cargado ${ago(S.f.at)} · <button type="button" class="linkbtn" data-lgimp>Actualizar</button>`,
+nMan && `${nMan} marcado${nMan > 1 ? 's' : ''} a mano`].filter(Boolean).join(' · ');
+const src = `<div class="lg-src">${off ? `<p class="pj-vd"><b>${X.nf(ti.owned)}</b> de ${X.nf(ti.total)} títulos</p>` : ''}${S.f ? '' : `<button type="button" class="btn ghost lg-imp" data-lgimp>${ico('i-upload')}Cargá tu archivo para ver cuáles te faltan</button>`}${meta ? `<p class="lg-meta">${meta}</p>` : ''}</div>`;
 box.innerHTML = `<section class="pj-sec lg" aria-labelledby="lg-h"><h3 id="lg-h" class="pj-h">Títulos y logros <small>de ${esc(ref.n)}</small></h3>
 ${src}
-<ul class="lg-rs" aria-label="Títulos por categoría">${rings}</ul>
-<h4 class="pj-h4 lg-h4">${S.f || nMan ? 'Te faltan estos importantes' : 'Los importantes'} <small>${S.f ? `tenés ${done} de ${imp.length}` : 'sin tu archivo no sé cuáles tenés: marcá los que ya hiciste'}</small></h4>
-${top.length ? `<ol class="lg-cs">${top.map(card).join('')}</ol>` : `<p class="pj-empty">${ico('i-check')}Tenés todos los importantes que conocemos. Fantástico.</p>`}
-<div class="lg-2">
-<section class="lg-od" aria-labelledby="lg-od-h"><h4 id="lg-od-h" class="pj-h4">Od radiante de logros</h4>
-<p class="lg-odn">${gimg(L.odIcon, 44, 'lg-odi')}<b id="lg-odc">${odN} de ${odOf}</b><span>${bar(odN, odOf, 'Od radiante')}<small>${odDone.length} de ${L.od.length} pasos · 2 por paso, una vez por personaje</small></span></p>
-<details class="lg-odl"><summary>Los ${L.od.length} pasos que lo dan</summary><ul>${odRows}</ul></details></section>
-<section class="lg-pan" aria-labelledby="lg-pan-h"><h4 id="lg-pan-h" class="pj-h4">Panteón <small>${panN} de ${L.pantheon.length} · stats divinos permanentes</small></h4><ul>${pan}</ul></section>
-</div>
-<details class="lg-all" id="lg-all"${OPEN.all ? ' open' : ''}><summary><b>Todos los títulos</b> <small>${S.f ? `${D.titles.filter(t => S.mine(t) && S.owned(t)).length} de ` : ''}${D.titles.filter(S.mine).length} de tu facción</small></summary><div class="lg-allb"></div></details>
+<ul class="pj-lam lg-rs" aria-label="Títulos puestos por categoría">${rings}</ul>
+<h4 class="pj-sh3 lg-h4">${S.f || nMan ? 'Te faltan estos importantes' : 'Los importantes'} <small>${S.f ? `tenés ${done} de ${imp.length}` : 'sin tu archivo no sé cuáles tenés: marcá los que ya hiciste'}</small></h4>
+${top.length ? `<ol class="lg-cs" id="lg-imp">${top.map(row).join('')}</ol>` : `<p class="pj-empty">${ico('i-check')}Tenés todos los importantes que conocemos. Fantástico.</p>`}
+${mark.length ? `<ul class="lg-cs lg-done" aria-label="Los que marcaste">${mark.map(row).join('')}</ul>` : ''}
+<section class="lg-od" aria-labelledby="lg-od-h"><h4 id="lg-od-h" class="pj-sh3">Od radiante de logros <small>2 por paso · una vez por personaje</small></h4>
+<div class="lg-odn">${icon(L.odIcon, 40, ' s40')}<b id="lg-odc">${odN} de ${odOf}</b><span class="pips" role="img" aria-label="${odDone.length} de ${L.od.length} pasos">${L.od.map(o => `<i${S.how(o) ? ' class="on"' : ''}></i>`).join('')}</span></div>
+<details class="fold lg-odl"><summary>Los ${L.od.length} pasos que lo dan <small>${odDone.length} de ${L.od.length}</small></summary><ul>${odRows}</ul></details></section>
+<section class="lg-pan" aria-labelledby="lg-pan-h"><h4 id="lg-pan-h" class="pj-sh3">Panteón <small>${panN} de ${L.pantheon.length} · stats divinos permanentes</small></h4><ul class="lg-cs">${pan}</ul></section>
+<details class="fold lg-all" id="lg-all"${OPEN.all ? ' open' : ''}><summary>Todos los títulos <small>${S.f ? `${D.titles.filter(t => S.mine(t) && S.owned(t)).length} de ` : ''}${D.titles.filter(S.mine).length} de tu facción</small></summary><div class="lg-allb"></div></details>
 </section>`;
 if (OPEN.all) paintAll(box, c, D, S);
 box.onclick = e => act(e, box, c, D);
+box.onchange = e => toggle(e, box, c, D);
 $('#lg-all', box).ontoggle = e => { OPEN.all = e.target.open; if (OPEN.all) paintAll(box, c, D, state(c, D)); };
 }
 function ago(t) {
@@ -153,18 +158,21 @@ b.innerHTML = `<div class="lg-f"><div class="seg" role="group" aria-label="Categ
 <small class="lg-th">${esc(gname(t, 'how'))}</small>${S.f ? `<span class="lg-ts">${S.owned(t) ? ico('i-check') + '<span class="sr">Lo tenés</span>' : '<span class="sr">Te falta</span>'}</span>` : ''}</li>`).join('')}</ul>`;
 }
 /* ---------- acciones ---------- */
-function act(e, box, c, D) {
-const t = e.target;
-const ck = t.closest('[data-lgck]');
-if (ck) {
-const v = saved(c.ref), m = { ...(v.m || {}) }, id = ck.dataset.lgck;
+function toggle(e, box, c, D) {
+const ck = e.target.closest('[data-lgck]');
+if (!ck) return;
+const v = saved(c.ref), m = { ...(v.m || {}) }, id = ck.dataset.lgck, li = ck.closest('[data-lg],[data-od],[data-pan]');
+const at = li ? `[data-${['lg', 'od', 'pan'].find(k => li.dataset[k] != null)}="${CSS.escape(id)}"] ` : '';
 if (m[id]) delete m[id]; else m[id] = 1;
 save(c.ref, { ...v, m });
+const open = $('.lg-odl', box)?.open;
 paint(box, c, D);
-$(`[data-lgck="${CSS.escape(id)}"]`, box)?.focus();
+if (open) $('.lg-odl', box).open = true;
+$(`${at}[data-lgck="${CSS.escape(id)}"]`, box)?.focus();
 announce(m[id] ? 'Marcado como hecho' : 'Desmarcado');
-return;
 }
+function act(e, box, c, D) {
+const t = e.target;
 if (t.closest('[data-lgimp]')) return importModal(box, c, D);
 const cat = t.closest('[data-lgcat]');
 if (cat) { OPEN.cat = cat.dataset.lgcat; paintAll(box, c, D, state(c, D)); $(`[data-lgcat="${OPEN.cat}"]`, box)?.focus(); return; }

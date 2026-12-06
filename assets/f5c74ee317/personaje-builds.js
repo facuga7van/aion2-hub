@@ -1,5 +1,5 @@
 import { $, esc, ico, modal, announce, gname, gboth, on } from './core.js';
-import { useful, skillParts, CSLOT, GOD, godFam, GR_F, GR_N, rollOf, SK_MIN, gearView, gvIdeal, kindGuess, STIG_SLOTS, stigSlots } from './personaje-calc.js';
+import { useful, skillParts, CSLOT, GOD, godFam, GR_F, GR_N, rollOf, SK_MIN, gearView, gvIdeal, kindGuess, STIG_SLOTS, stigSlots, FIERCE, pvpStones } from './personaje-calc.js';
 export { rollOf };
 await new Promise(r => { const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('./personaje-builds.css', import.meta.url).href, onload: r, onerror: r }), pj = document.querySelector('link[href$="personaje.css"]'); pj ? pj.after(l) : document.head.append(l); });
 let X;                                         // {api, MSG, img, gcls, GRADE, nf, curated, CLS_KEY, gl} que pasa personaje.js
@@ -8,6 +8,12 @@ const SK = (() => { try { return JSON.parse(document.getElementById('page-data')
 /* ---------- tablas ---------- */
 const CLASSES = [['gladiator', 'Gladiador'], ['templar', 'Templario'], ['ranger', 'Arquero'], ['assassin', 'Asesino'], ['sorcerer', 'Hechicero'], ['elementalist', 'Espiritualista'], ['cleric', 'Clérigo'], ['chanter', 'Cantor']];
 const CLS_ES = Object.fromEntries(CLASSES);
+const PLURAL = { gladiator: 'Gladiadores', templar: 'Templarios', ranger: 'Arqueros', assassin: 'Asesinos', sorcerer: 'Hechiceros', elementalist: 'Espiritualistas', cleric: 'Clérigos', chanter: 'Cantores' };
+const KG = {
+pve: '<svg class="kg" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8 17.2 10 10 17.2 2.8 10z"/><circle cx="10" cy="10" r="1.6" fill="currentColor" stroke="none"/></svg>',
+pvp: '<svg class="kg" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-pvp"/></svg>',
+support: '<svg class="kg" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16c0-7 4.5-11.5 12-12-.5 7.5-5 12-12 12z"/><path d="M4 16 11 9"/></svg>',
+};
 const TAGS = [['', 'Todas'], ['pve', 'PvE'], ['pvp', 'PvP'], ['dps', 'DPS'], ['healer', 'Healer'], ['support', 'Apoyo'], ['dungeon', 'Mazmorras'], ['budget-build', 'Económica'], ['endgame-build', 'Contenido final']];
 const TAG_ES = { ...Object.fromEntries(TAGS.slice(1)), 'beginner-friendly': 'Para empezar' };
 const SLOT = [
@@ -32,7 +38,26 @@ frontattackdamage: ['Daño frontal'], criticaladddamage: ['Daño crítico adicio
 frontattackdefense: ['Defensa frontal'], criticaldamagedefense: ['Defensa contra críticos'], life: ['Vida'], death: ['Muerte'], time: ['Tiempo'],
 space: ['Espacio'], wisdom: ['Sabiduría'], destiny: ['Destino'], freedom: ['Libertad'], justice: ['Justicia'], illusion: ['Fantasía'], destruction: ['Destrucción'],
 };
-const stLabel = id => ST[id]?.[0] || id;
+const ST_EN = {
+str: "Might", dex: "Dexterity", agi: "Precision", con: "Constitution", int: "Intelligence", wis: "Willpower",
+weaponfixingdamage: "Attack", weaponaccuracy: "Accuracy", critical: "Critical Hit", criticalresist: "Critical Hit Resist",
+armordefense: "Defense", block: "Block", hpmax: "HP", mpmax: "MP", hpregen: "Natural HP Regen", accuracy: "Accuracy Bonus",
+evasion: "Evasion Bonus", combatspeed: "Combat Speed", movespeed: "Move Speed", amplifyalldamage: "Damage Boost",
+amplifyweapondamage: "Weapon Damage Boost", amplifycriticaldamage: "Critical Damage Boost", amplifyhphealget: "Incoming Heal",
+additionalhitrate: "Multi-hit Chance", decreasedamage: "Damage Tolerance", decreaseweapondamage: "Weapon Damage Tolerance",
+decreasecriticaldamage: "Critical Damage Tolerance", damageratio: "Attack increase", defenseratio: "Defense increase",
+perfect: "Perfect Chance", perfectresist: "Perfect Resist", hardhit: "Double Chance", hardhitresist: "Double Resist",
+ignoreironwall: "Endurance Penetration", restoration: "Regeneration", abnormalaccuracy: "Status Effect Chance",
+abnormalresistance: "Status Effect Resist", criticaladddamage: "Critical Attack", backattackdefense: "Back Defense",
+frontattackdefense: "Front Defense", criticaldamagedefense: "Critical Damage Defense", life: "Life [Yustiel]",
+death: "Death [Triniel]", wisdom: "Wisdom [Lumiel]", destiny: "Destiny [Marchutan]", freedom: "Freedom [Vaizel]",
+justice: "Justice [Nezekan]", illusion: "Illusion [Kaisinel]", destruction: "Destruction [Zikel]",
+amplifyfrontattack: "Front Attack Damage Boost", amplifybackattack: "Back Attack Damage Boost",
+pvpamplifydamage: "PvP Damage Boost", pvpdecreasedamage: "PvP Damage Tolerance", pvpadddamage: "PvP Attack",
+pvpaccuracy: "PvP Accuracy", pvpcritical: "PvP Critical Hit", pvpcriticalresist: "PvP Critical Hit Resist", pvpblock: "PvP Block",
+pvpevasion: "PvP Evasion", pvpdamagedefense: "PvP Defense",
+};
+const stLabel = id => gname({ name: ST[id]?.[0], nameEn: ST_EN[id] }) || id;
 const num = v => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(v);
 const fv = v => String(v ?? '').replace(/(\d)\.(\d)/g, '$1,$2').replace(/(\d)%/, '$1 %');
 const fmt = (id, v) => v == null ? '' : ST[id]?.[1] === 'p' ? num(v / 100) + ' %' : ST[id]?.[1] === 'f' ? num(Math.round(v / 100)) : num(v);
@@ -88,9 +113,9 @@ const arcIco = (c, set) => `Icon_Arcana_Card_${ARC_EN[c][1]}_u_${set === 'Magic'
 const NOBRAND = /\s*\b(en|de|desde)\s+(questlog|plaync|kisk|aion2data)\b/gi;   // los motivos del curado a veces nombran la fuente
 const kindSeg = (C, k, cls) => `<div class="seg cu-k" role="group" aria-label="Tipo de build" id="cu-kd">${KINDS.filter(([v]) => v !== 'support' || HEAL.has(cls)).map(([v, l]) => `<button type="button" data-ck="${v}" aria-pressed="${v === k}">${l} <small>${C.kinds?.[v] ?? 0}</small></button>`).join('')}</div>`;
 const whyP = t => `<p class="pj-empty cu-why" role="status">${esc(String(t).replace(NOBRAND, ''))}</p>`;
-const tile = ({ id, pic, name, lv, have, dim, sub, s, title }) => `<li class="cu-i${have ? ' have' : ''}${dim ? ' dim' : ''}"${id ? ` data-id="${esc(id)}"` : ''}${title ? ` title="${esc(title)}"` : ''}>
-<span class="cu-iw">${pic}${lv ? `<b class="cu-lv">${lv}</b>` : ''}${have ? `<i class="cu-ok">${ico('i-check')}</i><span class="sr">La tenés. </span>` : ''}</span>
-<span class="cu-in">${esc(name)}</span>${sub ? `<small>${sub}</small>` : ''}${s != null ? share(s) : ''}</li>`;
+const tile = ({ id, pic, name, lv, have, dim, sub, title, dif }) => `<li class="cu-i${have ? ' have' : ''}${dim ? ' dim' : ''}${dif ? ' dif' : ''}"${id ? ` data-id="${esc(id)}"` : ''}${title ? ` title="${esc(title)}"` : ''}>
+<span class="ic s56">${pic}${lv ? `<b>${lv}</b>` : ''}</span>${have ? '<span class="sr">La tenés. </span>' : ''}
+<span class="cu-in">${esc(name)}</span>${dif ? `<em class="cu-dfm">solo ${esc(dif)}</em>` : ''}${sub ? `<small>${sub}</small>` : ''}</li>`;
 const MY = '<em class="cu-my">tu elección</em>';
 const card = (cls, h, body) => `<section class="cu-card ${cls}"><h4 class="cu-ch">${h}</h4>${body}</section>`;
 function haveOf(cur) {
@@ -121,6 +146,29 @@ const no = me != null && cur?.x && E.every(e => cur.x.items?.[e.slot] && !cur.x.
 const lab = `Amplificación: los top la llevan a +${n1(t)}${no ? '; la tuya no se amplifica' : me != null ? `; vos, +${me}` : ''}`;
 return `<span class="cu-pa" role="img" aria-label="${lab}" title="${lab}"><span class="eq-amp">${[1, 2, 3, 4, 5].map(i => `<i class="${[!no && (me ?? tr) >= i && 'on', tr >= i && 'tg'].filter(Boolean).join(' ')}"></i>`).join('')}</span><small${me != null && !no ? ` class="${me < tr ? 'low' : 'ok'}"` : ''}>${no ? 'la tuya no se amplifica; la de los top sí' : me != null ? `vos +${me} · top +${tr}` : `top +${tr}`}</small></span>`;
 }
+function pvpFixHtml(C, cur) {
+const eq = cur?.d.equipment || [], amu = eq.find(e => e.slot === 22), its = cur?.x?.items || {}, B = cur?.x?.boards || {};
+const az = cur?.d.daevanion?.[5], azL = az && B[az.id] ? (B[az.id].nodeList || []).filter(n => n.grade === 'Unique' && /JcJ|PvP/i.test((n.effectList || []).map(x => x.desc).join(' '))) : null;
+const azOpen = azL ? azL.filter(n => n.open).length : 0, pv = cur?.x ? pvpStones(its) : null, st = C.method?.kindSets?.pvp || [];
+const mark = ok => ok == null ? '<span class="cu-hv"></span>' : ok ? `<span class="cu-hv">${ico('i-check')}<span class="sr">ya lo tenés</span></span>` : '<span class="cu-hv"></span>';
+const row = (t, d, me, ok) => `<li class="cu-fx${ok ? ' have' : ''}"><span class="cu-fxt"><b>${t}</b><small>${d}</small></span><span class="cu-fxm">${me || ''}</span>${mark(ok)}</li>`;
+return `<section class="cu-pvf pj-lam" aria-labelledby="cu-pvh"><h3 class="cu-dfh" id="cu-pvh">${KG.pvp}Cómo pasar tu build Estándar a PvP</h3>
+<p class="cu-gsn">Casi ningún top deja puesto el equipo PvP: se lo cambian para pelear. Esto vale para todas las clases.</p>
+<ul class="cu-rows">${row('Amuleto de batalla feroz', 'el único amuleto con Amplificación de daño PvP', amu ? (FIERCE.has(String(amu.id)) ? 'lo tenés' : 'el tuyo es otro') : '', amu ? FIERCE.has(String(amu.id)) : null)}
+${row('Piedras de maná PvP', 'solo suman contra jugadores; los que hacen PvP llevan 12 o más', pv != null ? `tenés ${pv}` : '', pv != null ? pv >= 12 : null)}
+${azL?.length ? row('Nodos únicos PvP de Azphel', 'Amplificación y Tolerancia a daño PvP: los del centro del tablero', `${azOpen} de ${azL.length}`, azOpen === azL.length) : row('Nodos únicos PvP de Azphel', 'Amplificación y Tolerancia a daño PvP: los del centro del tablero', '', null)}
+${st.length ? row('Estigmas de PvP de la clase', esc(st.map(x => gname({ name: x.name, nameEn: SK[x.id]?.[0] })).join(', ')), '', null) : ''}</ul></section>`;
+}
+function guideHtml(C, k, cur) {
+const g = (C.guides || []).find(x => x.kind === k && (x.stigmas || []).length);
+if (!g || !/^https:\/\//.test(g.url || '')) return '';
+const mine = new Set((cur?.d.skills || []).filter(x => x.category === 'Dp' && x.level > 0).map(x => String(x.id)));
+const t = st => tile({ id: st.id, pic: skIcon(st.id, 56), name: gname({ name: st.name, nameEn: st.nameEn || SK[st.id]?.[0] }), have: mine.has(String(st.id)),
+sub: cur ? (mine.has(String(st.id)) ? `<span class="ok">${ico('i-check')}la tenés</span>` : '<span class="cu-no">no la tenés</span>') : '' });
+return `<section class="cu-card cu-gdc"><h4 class="cu-ch">Estigmas de la guía ${esc(KIND_ES[k])} <small>de jugadores · ${esc(g.build)}</small></h4>
+<ul class="cu-is cu-stig">${g.stigmas.map(t).join('')}</ul>
+<p class="cu-gsn">Como casi ningún top tiene puesto su preset ${esc(KIND_ES[k])} cuando lo miramos, acá manda la guía.${g.updated ? ` Actualizada el ${esc(g.updated.slice(8, 10))}/${esc(g.updated.slice(5, 7))}.` : ''} <a href="${esc(g.url)}" target="_blank" rel="noopener noreferrer">Ver la original${ico('i-ext')}</a></p></section>`;
+}
 function topHtml(C, k, cls, cur) {
 const T = C.top?.[k], all = C.top?.all?.n;
 const myCh = cur && X.mine ? X.mine(cur, k) : new Set(), myIn = s => myCh.has('stig:' + s.id);
@@ -133,7 +181,11 @@ const myGod = cur?.x ? [1, 2].map(s => cur.x.items?.[s]).map(it => it && { fam: 
 const myFam = new Set(myGod.flatMap(g => g?.fam || []));
 const myGr = {};
 for (const it of cur?.x ? [1, 2].map(s => cur.x.items?.[s]) : []) for (const g of it?.godStoneStat || []) { const f = godFam(g.icon); if (f && (GR_N[g.grade] || 0) > (GR_N[myGr[f]] || 0)) myGr[f] = g.grade; }
-if (!T?.slots) return `<h3 class="pj-h">Lo que usan los mejores <small>${KIND_ES[k]}</small></h3>${whyP(`Sin datos de los top ${KIND_ES[k]}: ${C.reasons?.top?.[k] || `muestra chica (${T?.n || 0} de ${all})`}. Acá no los reemplazamos con otro tipo; en Próximos pasos ${cur ? 'te comparamos' : 'comparamos'} con los top de toda la clase${k === 'support' ? ', que pegan y no curan' : ''}.`)}`;
+if (!T?.slots && k === 'pvp') return `<h3 class="cu-tt">Qué usan los mejores ${esc(PLURAL[cls] || CLS_ES[cls] || '')} <span class="cu-hk">${KG.pvp}PvP</span></h3>
+<p class="cu-dif0" role="note">${KG.pvp}${esc(String(C.reasons?.top?.pvp || `Casi ningún top hace PvP (${T?.n || 0} de ${all})`).replace(NOBRAND, ''))}. No lo rellenamos con Estándar.</p>${pvpFixHtml(C, cur)}<div class="cu-g">${guideHtml(C, k, cur)}</div>`;
+if (!T?.slots && guideHtml(C, k, cur)) return `<h3 class="cu-tt">Qué usan los mejores ${esc(PLURAL[cls] || CLS_ES[cls] || '')} <span class="cu-hk">${KG[k] || ''}${KIND_ES[k]}</span></h3>
+<p class="cu-dif0" role="note">${KG[k] || ''}${esc(String(C.reasons?.top?.[k] || `Sin muestra ${KIND_ES[k]} de los top`).replace(NOBRAND, ''))}. No lo rellenamos con Estándar.</p><div class="cu-g">${guideHtml(C, k, cur)}</div>`;
+if (!T?.slots) return `<h3 class="cu-tt">Qué usan los mejores ${esc(PLURAL[cls] || CLS_ES[cls] || '')} <span class="cu-hk">${KG[k] || ''}${KIND_ES[k]}</span></h3>${whyP(`Sin datos de los top ${KIND_ES[k]}: ${C.reasons?.top?.[k] || `muestra chica (${T?.n || 0} de ${all})`}. Acá no los reemplazamos con otro tipo; en Próximos pasos ${cur ? 'te comparamos' : 'comparamos'} con los top de toda la clase${k === 'support' ? ', que pegan y no curan' : ''}.`)}`;
 const sk = s => ({ name: s.name, nameEn: SK[s.id]?.[0] });
 const ok = (s, l) => have(s, l.id) ? ico('i-check') + '<span class="sr">La tenés: </span>' : '';
 const vsAvg = (s, l) => { const v = myV[s]?.[l.id]; return v && l.avg != null ? { me: mean(v), top: l.avg } : null; };
@@ -141,6 +193,9 @@ const avgTxt = (l, a) => a ? `Tu ${l.name}: ${n1(a.me)}${unit(l.id)}; los top qu
 const D = k === 'pve' || k === 'pvp' ? (C.diffs?.pveVsPvp?.list || []).filter((d, i, L) => d.what === 'line' || d.what === 'stigma'
 || (d.what === 'arcana' && d.PvP > d.PvE && !L.slice(0, i).some(x => x.what === 'arcana' && x.slot === d.slot && x.PvP > x.PvE))) : [];
 const dif = new Map(D.filter(d => d.what === 'line').map(d => [d.slot + '|' + d.id, d]));
+const upHere = d => k === 'pvp' ? d.PvP > d.PvE : d.PvE > d.PvP, difTxt = k === 'pvp' ? 'PvP' : 'Estándar';
+const difSt = s => D.some(d => d.what === 'stigma' && String(d.id) === String(s.id) && upHere(d)) ? difTxt : '';
+const difArc = c => D.some(d => d.what === 'arcana' && d.slot === c && upHere(d)) ? difTxt : '';
 const ARMOR = new Set(['helmet', 'shoulder', 'torso', 'pants', 'gloves', 'boots', 'cape']);   // slot 'armor' del curado: alguna pieza
 const difOf = (s, id) => dif.get(s + '|' + id) || (ARMOR.has(s) ? dif.get('armor|' + id) : undefined);
 const chip = (s, l) => {
@@ -188,9 +243,9 @@ const stLast = stM.length === STIG_SLOTS ? stM.at(-1) : null, tie = stLast ? stA
 const stX = cur ? (cur.d.skills || []).filter(x => x.category === 'Dp' && x.level > 0 && myIn(x) && !sameId([...stM, ...altAll], x)).map(x => ({ id: String(x.id), name: x.name })) : [];
 const stA = [...stA0.filter(s => !tie.includes(s)), ...stX];
 const tieG = tie.length ? [stLast, ...tie] : [], tieHave = tieG.some(s => myStig.has(String(s.id)));
-const stVos = (s, alt) => { const m = myLv.get(String(s.id)) || 0, t = Math.round(s.lvl || 0); return cur && (m || !alt) ? `<span class="${m >= t ? 'ok' : m && m < t - 4 ? 'low' : ''}">vos ${m}</span>` : ''; };
+const stVos = (s, alt) => { const m = myLv.get(String(s.id)) || 0, t = Math.round(s.lvl || 0); return !cur || (!m && alt) ? '' : !m ? '<span class="cu-no">no la llevás</span>' : m >= t ? `<span class="ok">${ico('i-check')}${m}</span>` : `<span class="cu-to">${m} <i>→</i> <b>${t}</b></span>`; };
 const myK = s => s.share == null ? '<span class="cu-myk">ningún top la lleva</span>' : s.k != null ? `<span class="cu-myk">${s.k} de ${s.of ?? T.n} top la lleva${s.k > 1 ? 'n' : ''}${s.lvl ? `, a ${Math.round(s.lvl)}` : ''}</span>` : '';
-const stT = (s, alt) => { const my = myIn(s); return tile({ id: s.id, pic: skIcon(s.id, 48), name: gname(sk(s)), lv: s.lvl ? Math.round(s.lvl) : 0, have: myStig.has(String(s.id)), dim: !my && (alt || s.share < 0.5), sub: stVos(s, alt) + (my ? MY + myK(s) : ''), s: s.share,
+const stT = (s, alt) => { const my = myIn(s); return tile({ id: s.id, pic: skIcon(s.id, 56), name: gname(sk(s)), lv: s.lvl ? Math.round(s.lvl) : 0, have: myStig.has(String(s.id)), dim: !my && (alt || s.share < 0.5), sub: stVos(s, alt) + (my ? MY + myK(s) : ''), dif: difSt(s),
 title: `${gboth(sk(s))}: ${s.share != null ? `la usan ${often(s.share)}` : 'ningún top la usa'}${s.lvl ? `, nivel ${Math.round(s.lvl)}` : ''}${alt ? ' (alternativa)' : ''}${my ? '. Tu elección' : ''}${tieG.includes(s) ? `. Empatada: ${orL(tieG.map(x => gname(sk(x))))} las suben los mismos top` : ''}` }); };
 const stMiss = cur ? stM.filter(s => s.share >= 0.5 && !myStig.has(String(s.id)) && !(s === stLast && tieHave)) : [], stInst = cur ? stA.filter(s => s.share != null && myStig.has(String(s.id))) : [];
 const stList = L => L.map(s => `${orL((s === stLast && tieG.length ? tieG : [s]).map(x => `<b>${esc(gname(sk(x)))}</b>`))} (${often(s.share)})`).join(', ');
@@ -208,7 +263,7 @@ const L = [...(freeSlot ? c.stig.filter(x => !myStig.has(String(x.id))) : []).ma
 return L.length ? `<p class="cu-coh" role="note">Los ${c.n} top ${who} también llevan: ${L.map(([nm, n]) => `<b>${esc(nm)}</b> (${n} de ${c.n})`).join(', ')}.</p>` : '';
 };
 const stMain = stM.map(s => stT(s)).join('') + tie.map(s => `<li class="cu-or" aria-hidden="true">o</li>${stT(s)}`).join('');
-const stigBody = `<div class="cu-stw"><ul class="cu-is cu-stig">${stMain}</ul>${stA.length ? `<div class="cu-alt"><small>Alternativas</small><ul class="cu-is cu-stig cu-sta">${stA.map(s => stT(s, 1)).join('')}</ul></div>` : ''}</div>
+const stigBody = `<div class="cu-stw"><ul class="cu-is cu-stig">${stMain}</ul>${stA.length ? `<div class="cu-alt"><p class="pj-sh3">O bien</p><ul class="cu-is cu-stig cu-sta">${stA.map(s => stT(s, 1)).join('')}</ul></div>` : ''}</div>
 ${tie.length ? `<p class="cu-stn par" role="note">La quinta está empatada: ${orL(tieG.map(x => `<b>${esc(gname(sk(x)))}</b>`))}, las suben los mismos top. Cualquiera vale.</p>` : ''}
 ${!stMiss.length ? '' : stInst[0]?.share >= stMiss[0].share - 0.25 ? `<p class="cu-stn par" role="note">Los top se reparten entre ${stList(stMiss)} y ${stList(stInst)}: vos llevás la segunda.</p>`
 : freeSlot ? `<p class="cu-stn" role="note">Te falta ${stList(stMiss)}.</p>`
@@ -223,7 +278,7 @@ return tile({ id: s.id, pic: skIcon(s.id, 48), name: gname(sk(s)), lv, sub: cur 
 const arc = ARC.filter(([c]) => T.arcana?.[c]?.length).map(([c, lb]) => {
 const a = T.arcana[c][0], set = { name: SET_ES[a.set] || a.set, nameEn: a.set }, e = Math.round(T.slots[c]?.enchant || 0), m = myArc?.[c];
 const me = cur ? (cur.d.equipment || []).find(x => x.slot === 41 + ARC.findIndex(y => y[0] === c)) : null, mv = me ? me.enchant || 0 : null;
-return tile({ id: c, pic: gi(arcIco(c, a.set), 48), name: gname({ name: lb, nameEn: ARC_EN[c][0] }), lv: e ? '+' + e : 0, have: m === a.set[0], sub: `${esc(gname(set))}${mv != null && e ? ` <span class="${mv >= e ? 'ok' : 'low'}">vos +${mv}</span>` : ''}${myCh.has('arc:' + c) ? `<em class="cu-my">tu elección: ${m === 'M' ? 'magia' : 'vitalidad'}</em>` : ''}`, s: a.share, title: `${lb} de ${set.name.toLowerCase()}: la usan ${often(a.share)}${e ? `, a +${e}` : ''}${m && m !== '-' ? `. La tuya es de ${m === 'M' ? 'magia' : 'vitalidad'}` : ''}${mv != null ? `, a +${mv}` : ''}` });
+return tile({ id: c, pic: gi(arcIco(c, a.set), 56), name: gname({ name: lb, nameEn: ARC_EN[c][0] }), lv: e ? '+' + e : 0, have: m === a.set[0], sub: `${esc(gname(set))}${!cur || !m || m === '-' ? '' : m === a.set[0] ? ` <span class="ok">${ico('i-check')}</span>` : myCh.has('arc:' + c) ? ' <em class="cu-my">tu elección</em>' : ` <span class="cu-want">la tuya: ${m === 'M' ? 'magia' : 'vitalidad'}</span>`}`, dif: difArc(c), title: `${lb} de ${set.name.toLowerCase()}: la usan ${often(a.share)}${e ? `, a +${e}` : ''}${m && m !== '-' ? `. La tuya es de ${m === 'M' ? 'magia' : 'vitalidad'}` : ''}${mv != null ? `, a +${mv}` : ''}` });
 }).join('');
 const CB = T.arcana?.combos || [], myCb = myArc && !Object.values(myArc).includes('-') ? ARC.map(([c]) => myArc[c]).join('') : null;
 const cbL = [...CB.slice(0, 2), ...(myCb && !CB.slice(0, 2).some(c => c.cards === myCb) ? [CB.find(c => c.cards === myCb) || { cards: myCb }] : [])];
@@ -236,30 +291,35 @@ const cbRow = c => `<li data-cb="${esc(c.cards)}"${c.cards === myCb ? ' class="h
 const arcDif = cur ? ARC.map(([c], i) => [c, i]).filter(([c]) => T.arcana?.[c]?.length && myArc[c] !== '-' && myArc[c] !== T.arcana[c][0].set[0]) : [];
 const arcN = arcDif.map(([c, i]) => { const a = T.arcana[c][0], top = `los top la usan de ${a.set === 'Magic' ? 'magia' : 'vitalidad'} (${often(a.share)})`;
 return `<p class="cu-stn par cu-arn" role="note" data-arc="${c}">${myCh.has('arc:' + c) ? `Tu elección: <b>${esc(cbSet(myArc[c], i))}</b>; ${top}.` : `Tu carta es <b>${esc(cbSet(myArc[c], i))}</b>; ${top}.`}${estB('arc:' + c)}</p>${myCh.has('arc:' + c) && T.cohort?.arc?.[c]?.set[0] === myArc[c] ? coh(T.cohort.arc[c], 'con ' + esc(cbSet(myArc[c], i))) : ''}`; }).join('');
-const arcBody = `<ul class="cu-is cu-arc">${arc}</ul>${cbL.length ? `<p class="cu-sub">Las 5 juntas</p><ul class="cu-cb">${cbL.map(cbRow).join('')}</ul>` : ''}${arcN}`;
+const RC = arcRecipe(T), cbTot = T.n || 1, cbRest = Math.max(0, cbTot - CB.slice(0, 3).reduce((t, c) => t + (c.k || 0), 0));
+const cbTop = CB.slice(0, 3).filter(c => c.k), cbSay = c => sayOf([...c.cards]).replace(/^Juntá /, '').replace(/^./, x => x.toUpperCase());
+const cbLeg = (c, i) => `<li class="${c.cards === myCb ? 'mine' : ''}" data-cb="${esc(c.cards)}"><i class="cu-sg s${i}"></i><span>${esc(cbSay(c))}${c.cards === myCb ? ' <b>· la tuya</b>' : ''}</span><small>${c.k} de ${cbTot}</small></li>`;
+const stack = cbTop.length ? `<p class="pj-sh3">Cómo las combinan los top</p><div class="cu-stack" aria-hidden="true">${cbTop.map((c, i) => `<i class="cu-sg s${i}${c.cards === myCb ? ' mine' : ''}" style="flex-grow:${c.k}"></i>`).join('')}${cbRest ? `<i class="cu-sg s3" style="flex-grow:${cbRest}"></i>` : ''}</div><ol class="cu-leg2">${cbTop.map(cbLeg).join('')}${cbRest ? `<li class="rest"><i class="cu-sg s3"></i><span>Otras combinaciones</span><small>${cbRest} de ${cbTot}</small></li>` : ''}</ol>` : '';
+const arcBody = `${RC ? `<p class="cu-rcp">${esc(RC.say)}</p>` : ''}<ul class="cu-is cu-arc">${arc}</ul>${stack}${cur ? '<p class="cu-togo"><button type="button" class="linkbtn" data-tab="equipo">Ver los bonos y tus cartas en Equipo</button></p>' : ''}`;
 const G = T.theostones, gL = G?.list || [], pair = G?.pairs?.[0];
 const gn = f => godName(f, gL.find(x => x.f === f)?.stoneEn);
 const gMine = x => myFam.has(x.f) && myGr[x.f] && myGr[x.f] !== x.grade ? myGr[x.f] : null;   // tu grado, solo si difiere del de los top
-const gs = gL.map(x => tile({ id: x.f, pic: gi('Icon_Item_Usable_Godstone_WP_r_' + x.f, 48), name: gn(x.f), have: myFam.has(x.f), dim: x.share < 0.5,
-sub: `<span class="${X.gcls(x.grade)}">${esc(grF(x.grade))}</span>${gMine(x) ? ` <span class="cu-gmy ${X.gcls(gMine(x))}">la tuya: ${esc(grF(gMine(x)))}</span>` : ''}`, s: x.share,
-title: `${gn(x.f)}: la usan ${often(x.share)} (${pct(x.share)} %), la más común en ${grF(x.grade).toLowerCase()}${gMine(x) ? `; la tuya es ${grF(gMine(x)).toLowerCase()}` : ''}` })).join('');
+const gs = gL.map(x => `<li class="cu-row2${myFam.has(x.f) ? ' have' : ''}" data-id="${esc(x.f)}" title="${esc(`${gn(x.f)}: la usan ${often(x.share)} (${pct(x.share)} %), la más común en ${grF(x.grade).toLowerCase()}${gMine(x) ? `; la tuya es ${grF(gMine(x)).toLowerCase()}` : ''}`)}">
+<i class="cu-dot ${X.gcls(x.grade)}" aria-hidden="true"></i><span class="cu-rn">${esc(gn(x.f))}<small>${esc(grF(x.grade))}${gMine(x) ? ` · la tuya: ${esc(grF(gMine(x)).toLowerCase())}` : ''}</small></span>
+<span class="meter dim" aria-hidden="true"><i style="--p:${Math.min(1, x.share).toFixed(2)}"></i></span><b>${pct(x.share)} %</b>${myFam.has(x.f) ? `<span class="cu-hv">${ico('i-check')}<span class="sr">la tenés</span></span>` : '<span class="cu-hv"></span>'}</li>`).join('');
 const gsOut = [...myFam].filter(f => !gL.some(x => x.f === f)), gTop = gL[0]?.grade;
 const gsYours = () => gsOut.map(f => `<b>${esc(gn(f))}</b>${myGr[f] ? ` (${esc(grF(myGr[f]).toLowerCase())})` : ''}`).join(' y '), gsTops = () => `<b>${esc(pair ? `${gn(pair.f[0])} + ${gn(pair.f[1])}` : gn(gL[0].f))}</b>`;
 const gsOutTxt = !gsOut.length || !gL.length ? '' : gsOut.every(f => myCh.has('gs:' + f))
 ? `Tu elección: ${gsYours()}.${gsOut.some(f => (GR_N[myGr[f]] || 0) < (GR_N[gTop] || 0)) ? ` Hay ${esc(grF(gTop).toLowerCase())}: es la mejora de la tuya.` : ''} Los top: ${gsTops()}.`
 : `La tuya: ${gsYours()}: la lleva menos de 1 de cada 10 top; los top, ${gsTops()}.`;
-const gsBody = `<ul class="cu-is cu-gs">${gs}</ul><div class="cu-gst"><p class="cu-gsn">Poné una en el arma y otra distinta en la secundaria: dos con el mismo efecto aplican uno solo.${pair ? ` El par más usado: <b>${esc(gn(pair.f[0]))} + ${esc(gn(pair.f[1]))}</b> (${often(pair.share)}).` : ''}</p>
-${gsOutTxt ? `<p class="cu-gsn cu-gso" role="note">${gsOutTxt}${estB('gs:' + gsOut[0])}</p>` : ''}</div>`;
+const gsBody = `<p class="cu-pair">${pair ? `El par más usado: <b>${esc(gn(pair.f[0]))} + ${esc(gn(pair.f[1]))}</b>. ` : ''}Una en el arma y otra distinta en la secundaria: dos con el mismo efecto aplican uno solo.</p>
+<ul class="cu-rows">${gs}</ul>${gsOutTxt ? `<p class="cu-gsn cu-gso" role="note">${gsOutTxt}${estB('gs:' + gsOut[0])}</p>` : ''}`;
 const msAgg = {};
 let msW = 0;
 for (const x of Object.values(T.slots)) if (x.stones?.length) { msW += x.pieces; for (const st of x.stones) (msAgg[st.id] ||= { ...st, w: 0 }).w += st.share * x.pieces; }
-const msTop = Object.values(msAgg).sort((a, b) => b.w - a.w).slice(0, 5);
+const msTop = Object.values(msAgg).sort((a, b) => b.w - a.w).slice(0, 5), msMax = msTop[0]?.w || 1;
 const myPv = Object.keys(myMs).map(s => [s, pvpMs(s)]).filter(x => x[1]), pvN = myPv.reduce((t, x) => t + x[1], 0);
 const pvS = (C.signals || []).filter(x => x.kind === 'pvp').map(x => x.pvpStones || 0).sort((a, b) => a - b);
 const pvH = pvS.filter(x => x >= 8), pvR = pvS.filter(x => x < 8), pvRM = Math.max(0, ...pvR);
 const pvTxt = !pvS.length ? '' : !pvH.length ? (pvRM ? ` Ningún top PvP lleva más de ${pvRM}.` : ' Ningún top PvP las pone.')
 : ` De los ${pvS.length} top PvP, ${pvH.length} ${pvH.length > 1 ? 'llevan' : 'lleva'} ${pvH[0]} o más${pvR.length ? `; el resto, ${pvRM ? `${pvRM} o menos` : 'ninguna'}` : ''}.`;
-const msBody = `<ul class="cu-ms">${msTop.map(st => `<li data-ms="${esc(st.id)}" title="${esc(st.name)}: ${pct(st.w / msW)} de cada 100 ranuras de los top">${esc(st.name)}<b>${pct(st.w / msW)} %</b></li>`).join('')}</ul>
+const msN = st => { const id = String(st.id).toLowerCase(); return ST[id] ? stLabel(id) : gname(st); };
+const msBody = `<ul class="cu-rows cu-ms">${msTop.map(st => `<li class="cu-row2" data-ms="${esc(st.id)}" title="${esc(msN(st))}: ${pct(st.w / msW)} de cada 100 ranuras de los top"><span class="cu-rn">${esc(msN(st))}</span><span class="meter dim" aria-hidden="true"><i style="--p:${(st.w / msMax).toFixed(2)}"></i></span><b>${pct(st.w / msW)} %</b></li>`).join('')}</ul>
 ${pvN ? `<div class="cu-gst"><p class="cu-msw${k === 'pvp' || myCh.has('ms') || hyb ? ' par' : ''}" role="note">Tenés <b>${pvN} piedra${pvN > 1 ? 's' : ''} de maná PvP</b> (${esc(myPv.map(([s, n]) => `${(T.slots[s]?.name || s).toLowerCase()}${n > 1 ? ` ×${n}` : ''}`).join(', '))}): solo suman contra jugadores${k === 'pvp' ? '' : `, no en ${KIND_ES[k]}`}.${k !== 'pvp' && hyb ? ` ${HYB_T.replace(/^./, c => c.toUpperCase())}.` : ''}${pvTxt}${k === 'pvp' ? '' : estB('ms')}</p></div>` : ''}`;
 const P = cur?.d.profile || {};
 const ampMe = e => cur.x ? cur.x.items?.[e.slot]?.maxExceedEnchantLevel > 0 && T.slots[CSLOT[e.slot]]?.exceed != null : T.slots[CSLOT[e.slot]]?.exceed >= 2;
@@ -277,84 +337,177 @@ const dWhere = d => d.what === 'stigma' ? 'Estigma' : d.slot === 'armor' ? 'Arma
 const dLi = d => `<li><span>${esc(dWhere(d))}</span>${d.what === 'arcana' ? ' ·' : ''} <b>${esc(d.what === 'stigma' ? gname(sk(d)) : d.what === 'arcana' ? gname({ name: SET_ES[d.name] || d.name, nameEn: d.name }) : d.name)}</b> <small>${pct(d.PvE)} % → ${pct(d.PvP)} %</small></li>`;
 const dCols = [['pvp', 'En PvP sube', D.filter(d => d.PvP > d.PvE)], ['pve', 'En Estándar manda', D.filter(d => d.PvE > d.PvP)]].sort((a, b) => (b[0] === k) - (a[0] === k)).filter(x => x[2].length);
 const dSame = [!D.some(d => d.what === 'arcana') && 'Arcanas', !D.some(d => d.what === 'stigma') && 'estigmas'].filter(Boolean);
-const difHtml = !D.length ? '' : `<section class="cu-dif" aria-labelledby="cu-dh"><h4 class="pj-h4" id="cu-dh">Estándar contra PvP <small>lo que más cambia · % de los top, Estándar → PvP</small></h4>
-<div class="cu-dg">${dCols.map(([d, h, L]) => `<div class="cu-dc" data-d="${d}"><small>${h}</small><ul>${L.map(dLi).join('')}</ul></div>`).join('')}</div>
-${dSame.length ? `<p class="cu-gsn">${dSame.join(' y ').replace(/^./, c => c.toUpperCase())}: sin diferencias claras con esta muestra.</p>` : ''}</section>`;
-return `<h3 class="pj-h">Lo que usan los mejores ${esc(CLS_ES[cls] || '')} <small>${KIND_ES[k]} · ${T.n} de los ${all} con más poder de combate de Global · semana del ${C.v.slice(8, 10)}/${C.v.slice(5, 7)}</small></h3>
+const nP = C.top?.pvp?.n || 0, other = k === 'pvp' ? 'pve' : 'pvp';
+const dRow = d => `<li><span class="cu-dw">${esc(dWhere(d))}</span><b>${esc(d.what === 'stigma' ? gname(sk(d)) : d.what === 'arcana' ? gname({ name: SET_ES[d.name] || d.name, nameEn: d.name }) : d.name)}</b>
+<span class="cu-dv"><span class="${k === 'pve' ? 'me' : ''}">${pct(d.PvE)} %</span><i aria-hidden="true">→</i><span class="${k === 'pvp' ? 'me' : ''}">${pct(d.PvP)} %</span></span></li>`;
+const TP = C.top?.pvp, TE = C.top?.pve, same = (a, b) => [a.id, ...(a.ids || [])].map(String).some(x => [b.id, ...(b.ids || [])].map(String).includes(x));
+const SW = TP?.slots && TE?.slots ? [['amulet', 'Amuleto'], ['weapon', 'Arma'], ['offhand', 'Secundaria']].map(([sl, lb]) => {
+const a = TE.slots[sl]?.items?.[0], b = TP.slots[sl]?.items?.[0];
+return a && b && b.share >= 0.5 && !same(a, b) ? { lb, a, b } : null; }).filter(Boolean) : [];
+const swRow = x => `<li><span class="cu-dw">${esc(x.lb)}</span><b>${esc(gname(x.a))} <i class="cu-ar">→</i> ${esc(gname(x.b))}</b><span class="cu-dv"><span class="${k === 'pvp' ? 'me' : ''}">${x.b.k ?? pct(x.b.share) + ' %'}${x.b.k != null ? ` de ${TP.n} PvP` : ''}</span></span></li>`;
+const difHtml = k !== 'pve' && k !== 'pvp' ? '' : !D.length && !SW.length
+? `<p class="cu-dif0" role="note">${KG.pvp}${nP < 3 ? `Casi ningún top hace PvP (${nP} de ${all}): esta semana no hay una muestra PvP para comparar con Estándar.` : `Con la muestra de esta semana (${nP} personajes PvP) no hay diferencias seguras con Estándar: llevan lo mismo.`}</p>`
+: `<section class="cu-dif pj-lam" aria-labelledby="cu-dh"><h3 class="cu-dfh" id="cu-dh">${KG[k]}${k === 'pvp' ? 'PvP contra Estándar' : 'Estándar contra PvP'} <small>${D.length + SW.length} cambio${D.length + SW.length > 1 ? 's' : ''} · % de los top, Estándar → PvP</small></h3>
+<ul class="cu-dl">${SW.map(swRow).join('')}${D.map(dRow).join('')}</ul>${dSame.length ? `<p class="cu-gsn">${dSame.join(' y ').replace(/^./, c => c.toUpperCase())}: sin diferencias seguras con ${nP} personajes PvP (con pocos, solo se ven las grandes).</p>` : ''}</section>`;
+void other;
+void vs;
+return `<h3 class="cu-tt">Qué usan los mejores ${esc(PLURAL[cls] || CLS_ES[cls] || '')} <span class="cu-hk">${KG[k] || ''}${KIND_ES[k]}</span></h3><p class="cu-hs">${T.n} de los ${T.from?.pool ? C.method?.pool?.screened || 200 : all} con más poder de combate de Global · semana del ${C.v.slice(8, 10)}/${C.v.slice(5, 7)}</p>
 <div class="cu-top">
+${difHtml}
+${k === 'pvp' && T.n < 8 ? pvpFixHtml(C, cur) : ''}
 ${thin ? `<p class="cu-warn" role="note"><b>Muestra chica:</b> son solo ${T.n} personajes. Tomalo como una pista, no como la regla.</p>` : ''}
-${vs}
 <div class="cu-g">
-${card('cu-stc', `Estigmas${X.gl('stig')} <small>${cur ? 'tilde = ya la tenés subida' : 'las de la build y, atenuadas, las alternativas'}</small>`, stigBody)}
-${arc ? card('cu-arcc', `Arcanas${X.gl('arc')} <small>${cur ? 'tilde = tu carta es del mismo set' : 'el set de cada carta'}</small>`, arcBody) : ''}
-${gs ? card('cu-gsc', `Piedra sagrada${X.gl('gs')} <small>${cur?.x ? 'tilde = ya la tenés' : 'el efecto y el grado más común'}</small>`, gsBody) : ''}
-${msTop.length ? card('cu-msc', `${gi('Icon_Usable_MagicStone_a_001', 24)}Piedras de maná <small>% de las ranuras de los top</small>`, msBody) : ''}
+${card('cu-stc', `Estigmas${X.gl('stig')}`, stigBody)}
+${k !== 'pve' && T.n < 8 ? guideHtml(C, k, cur) : ''}
+${arc ? card('cu-arcc', `Arcanas${X.gl('arc')}`, arcBody) : ''}
+${gs ? card('cu-gsc', `Piedra sagrada${X.gl('gs')}`, gsBody) : ''}
+${msTop.length ? card('cu-msc', `Piedras de maná <small>% de las ranuras de los top</small>`, msBody) : ''}
 ${skills && !cur ? card('cu-skc', `Skills que más suben${X.gl('skills')} <small>nivel de los top</small>`, `<ul class="cu-is cu-sk">${skills}</ul>`) : ''}
 </div>
 ${cur ? '<p class="cu-togo">Tus piezas y tus skills contra los top: <button type="button" class="linkbtn" data-tab="equipo">Equipo</button> · <button type="button" class="linkbtn" data-tab="skills">Skills</button></p>'
 : `<h4 class="pj-h4 cu-eh">Qué buscar en cada pieza${X.gl('lineas')} <small>marcas = amplificación · una línea de skill sirve solo si usás esa skill</small></h4>
 <ul class="cu-eq">${slots.map(piece).join('')}</ul>`}
-${difHtml}
-<details class="cu-more"><summary>Todas las líneas, pieza por pieza <small>también las que usan algunos, con el promedio de los top y sus piedras de maná</small></summary><p class="cu-leg">Número = promedio de los top que la llevan${dif.size ? ' · borde punteado = cambia entre Estándar y PvP' : ''} · tachada = línea de skill que no usás (vale 0)${k === 'pvp' ? '' : ' · rojo = PvP'}</p><ul class="cu-st">${rows}</ul></details>
+<details class="cu-more fold"><summary>Todas las líneas, pieza por pieza <small>también las que usan algunos, con el promedio de los top y sus piedras de maná</small></summary><p class="cu-leg">Número = promedio de los top que la llevan${dif.size ? ' · borde punteado = cambia entre Estándar y PvP' : ''} · tachada = línea de skill que no usás (vale 0)${k === 'pvp' ? '' : ' · rojo = PvP'}</p><ul class="cu-st">${rows}</ul></details>
 </div>`;
 }
-/* ---------- Equipo: tus piezas, línea por línea: ✓ bien o ✗ no contra los top de tu build (gearView, en personaje-calc.js) ---------- */
-const OPEN = new Set();                        // "Ver ideales" abiertos (sobreviven al repintado de "Es mi elección")
-let LAST = null;                               // de qué personaje es OPEN: otro personaje empieza de cero
+/* ---------- Equipo: grilla de casillas + detalle de la pieza elegida + qué juntar en Arcanas (rediseño 2026-12-06) ---------- */
+let SEL = null, LAST = null;                   // pieza elegida (sobrevive al repintado de "Es mi elección"); de qué personaje es
 const skNm = l => gname({ name: l.name, nameEn: SK[l.id]?.[0] });
-const okMk = `<i class="gv-mk" aria-hidden="true">${ico('i-check')}</i><span class="sr">bien: </span>`;
+const okMk = `<i class="gv-mk" aria-hidden="true">${ico('i-check')}</i><span class="sr">como los top: </span>`;
+const noMk = '<i class="gv-mk" aria-hidden="true"></i>';
 const gLine = (p, l, sk) => {
-const key = `ln:${p.cs}:${l.id}`, c = l.st === 'no' ? 'no' : l.st ? 'ok' : 'nc';
-const mk = c === 'ok' ? okMk : c === 'no' ? '<i class="gv-mk" aria-hidden="true">✗</i><span class="sr">no: </span>' : '<i class="gv-mk" aria-hidden="true"></i>';
-const act = l.st === 'mine' ? X.estBtn(key, 'no', 'tu elección', 'gv-my', 'Quitar tu elección') : l.st === 'no' ? X.estBtn(key, 'si', 'Es mi elección') : '';
-const at = ` ${sk ? 'data-sk' : 'data-line'}="${esc(l.id)}"`, body = `${mk}<span class="gv-nm">${sk ? `${esc(skNm(l))} +${+l.level || 0}${l.dead ? ' <small>no la usás</small>' : ''}` : esc(stLabel(l.id))}</span>${sk ? '' : `<b>${esc(fv(l.value))}</b>`}`;
-return c === 'no' ? xRow('li', 'gv-ln no', at, body, act) : `<li class="gv-ln ${c}"${at}>${body}${act}</li>`;
+const key = `ln:${p.cs}:${l.id}`, ok = l.st === 'ok' || l.st === 'mine';
+const act = l.st === 'mine' ? X.estBtn(key, 'no', 'tu elección', 'gv-my', 'Quitar tu elección') : l.st === 'no' ? X.estBtn(key, 'si', 'Es mi elección', 'gv-es') : '';
+const nm = sk ? `${esc(skNm(l))} +${+l.level || 0}${l.dead ? ' <small class="gv-dead">no la usás</small>' : ''}` : esc(stLabel(l.id));
+return `<li class="gv-ln${ok ? ' ok' : l.st === 'no' ? ' no' : ''}${l.dead ? ' dead' : ''}"${l.st === 'no' ? ' tabindex="0"' : ''} ${sk ? 'data-sk' : 'data-line'}="${esc(l.id)}">${ok ? okMk : noMk}<span class="gv-nm">${nm}</span>${sk ? '' : `<b>${esc(fv(l.value))}</b>`}${act}</li>`;
 };
-const xRow = (tag, cls, at, body, act) => `<${tag} class="${cls} gv-x"${at}><button type="button" class="gv-lb" aria-expanded="false">${body}</button>${act}</${tag}>`;
-addEventListener('click', e => { for (const x of document.querySelectorAll('.gv-x.open')) if (!x.contains(e.target)) { x.classList.remove('open'); x.querySelector('.gv-lb').setAttribute('aria-expanded', 'false'); } }, true);
-const gIdeal = (p, s) => `<button type="button" class="linkbtn gv-ib" aria-expanded="${OPEN.has(s)}" aria-controls="gv-i-${s}">Ver ideales</button>
-<div class="gv-i" id="gv-i-${s}"${OPEN.has(s) ? '' : ' hidden'}><small>Lo que llevan los top en esta pieza</small><ol>${p.ideal.slice(0, 5).map(l => {
+const gIdeal = p => `<ol class="gv-il">${p.ideal.slice(0, 5).map(l => {
 const h = (l.sk ? p.sk : p.lines).some(x => x.id === l.id);
-return `<li class="${h ? 'ok' : 'nc'}" data-id="${esc(l.id)}">${h ? okMk : '<i class="gv-mk" aria-hidden="true"></i>'}<span class="gv-nm">${esc(l.sk ? skNm(l) : ST[l.id]?.[0] || l.name)}</span><small>${often(l.share)}</small></li>`; }).join('')}</ol></div>`;
+return `<li class="${h ? 'ok' : ''}" data-id="${esc(l.id)}">${h ? okMk : noMk}<span class="gv-nm">${esc(l.sk ? skNm(l) : ST[l.id] ? stLabel(l.id) : gname(l))}</span><small>${often(l.share)}</small><span class="meter dim" aria-hidden="true"><i style="--p:${Math.min(1, l.share).toFixed(2)}"></i></span></li>`; }).join('')}</ol>`;
+const ARC_SET = {
+V: { name: 'Vitalidad', nameEn: 'Vigor', full: 'Vitalidad primordial', fullEn: 'Primal Vigor', ico: 'PveSet',
+b: { 2: ['Aumento de Ataque JcE en 60 cuando los Puntos de Vida están al 70 % o más', '+60 PvE Attack when HP is 70% or more'],
+4: ['Aumento de Ataque JcE en 150 cuando los Puntos de Vida están al 70 % o más', '+150 PvE Attack when HP is 70% or more'] } },
+M: { name: 'Magia', nameEn: 'Magic', full: 'Armadura mágica', fullEn: 'Magic Armor', ico: 'DefenceSet',
+b: { 2: ['Recupera 1500 Puntos de Maná cuando los Puntos de Maná están al 20 % o menos (cada 30 s)', 'Restores 1,500 MP when MP is 20% or less (30s cooldown)'],
+4: ['Aumento de Defensa JcE en 1000 cuando los Puntos de Maná están al 50 % o más', '+1,000 PvE Defense when MP is 50% or more'] } },
+};
+const setOfIco = ic => /PveSet/.test(ic || '') ? 'V' : /DefenceSet/.test(ic || '') ? 'M' : null;
+const setNm = x => gname({ name: ARC_SET[x].name, nameEn: ARC_SET[x].nameEn });
+const cardNm = (i, x) => gname({ name: `${ARC[i][1]} de ${ARC_SET[x].name}`, nameEn: `${ARC_EN[ARC[i][0]][0]} of ${ARC_SET[x].nameEn}` });
+const andL = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a.at(-1) : a[0] || '';
+const sayOf = r => {
+if (r.some(x => x !== 'V' && x !== 'M')) return 'con cartas vacías';
+const nV = r.filter(x => x === 'V').length, maj = nV >= 3 ? 'V' : 'M', mi = maj === 'V' ? 'M' : 'V', odd = r.map((x, i) => x === mi ? i : -1).filter(i => i >= 0);
+return !odd.length ? `Juntá las 5 de ${setNm(maj)}` : odd.length === 1 ? `Juntá 4 de ${setNm(maj)} + ${cardNm(odd[0], mi)}`
+: `Juntá ${5 - odd.length} de ${setNm(maj)} y ${odd.length} de ${setNm(mi)} (${andL(odd.map(i => gname({ name: ARC[i][1], nameEn: ARC_EN[ARC[i][0]][0] })))})`;
+};
+export function arcRecipe(T) {
+const r = ARC.map(([c]) => T?.arcana?.[c]?.[0]?.set?.[0] || null);
+if (r.some(x => x !== 'V' && x !== 'M')) return null;
+const k = (T.arcana?.combos || []).find(c => c.cards === r.join(''))?.k;
+return { r, say: sayOf(r), k, n: T.n };
+}
+function arcHtml(cur, T, myCh, by) {
+const R = arcRecipe(T);
+if (!R) return '';
+const my = ARC.map((_, i) => setOfIco(by.get(41 + i)?.icon)), dif = R.r.map((x, i) => my[i] && my[i] !== x ? i : -1).filter(i => i >= 0);
+const miss = my.map((x, i) => x ? -1 : i).filter(i => i >= 0), mine = dif.length && dif.every(i => myCh.has('arc:' + ARC[i][0]));
+const done = !dif.length && !miss.length, cnt = s => my.filter(x => x === s).length, need = s => R.r.filter(x => x === s).length;
+const head = done ? `${ico('i-check')}Ya tenés el juego de los top` : mine ? `Llevás tu juego (tu elección). Los top: ${esc(R.say.replace(/^Juntá /, ''))}` : esc(R.say);
+const sub = R.k ? `Así las juegan ${R.k} de ${R.n} top${done ? '' : `. ${dif.length ? `Te falta cambiar ${dif.length > 1 ? `${dif.length} cartas` : '1 carta'}` : `Te falta${miss.length > 1 ? 'n' : ''} ${miss.length} carta${miss.length > 1 ? 's' : ''}`}`}.` : 'Cada carta, del set que lleva la mayoría de los top.';
+const card = ([c, lb], i) => {
+const e = by.get(41 + i), d = dif.includes(i), ch = d && myCh.has('arc:' + c), x = my[i] || R.r[i];
+const st = !e ? `<small class="ar-st want">poné ${esc(cardNm(i, R.r[i]))}</small>` : ch ? `<small class="ar-st">tu elección</small>` : d ? `<small class="ar-st want">cambiá a ${esc(setNm(R.r[i]))}</small>` : `<small class="ar-st ok">${ico('i-check')}<span class="sr">como los top</span></small>`;
+return `<li class="ar-c${d && !ch ? ' d' : ''}${e ? '' : ' empty'}"><span class="ic s64 ${e ? X.gcls(e.grade) : ''}">${e ? X.img(e.icon, 64) : gi(arcIco(c, R.r[i] === 'M' ? 'Magic' : 'Vigor'), 64)}${e?.enchant ? `<b>+${e.enchant}</b>` : ''}</span>
+<span class="ar-n">${esc(gname({ name: lb, nameEn: ARC_EN[c][0] }))}<small>${e && x ? esc(setNm(x)) : 'vacía'}</small></span>${st}${d && !ch ? X.estBtn('arc:' + c, 'si', 'Es mi elección', 'ar-es') : ch ? X.estBtn('arc:' + c, 'no', 'Sugerime lo de los top', 'ar-es') : ''}</li>`;
+};
+const lad = s => { const n = cnt(s), w = need(s), S = ARC_SET[s];
+return `<div class="ar-set"><p class="ar-sn"><b>${esc(gname({ name: S.full, nameEn: S.fullEn }))}</b><span class="pips" role="img" aria-label="Tenés ${n} de ${S.name.toLowerCase()}">${[0, 1, 2, 3, 4].map(j => `<i${j < n ? ' class="on"' : ''}></i>`).join('')}</span><small>tenés ${n}</small></p>
+<ul>${[2, 4].map(t => `<li class="${w >= t ? 'want' : ''}${n >= t ? ' have' : ''}"><span class="ar-t">${t} cartas</span><span>${esc(gname({ name: S.b[t][0], nameEn: S.b[t][1] }))}</span>${n >= t ? `<small class="ok">${ico('i-check')}lo tenés</small>` : w >= t ? `<small>el de los top</small>` : '<small></small>'}</li>`).join('')}</ul></div>`; };
+return `<section class="ar" aria-labelledby="ar-h"><h3 class="pj-sh3" id="ar-h">Arcanas</h3>
+<p class="pj-vd ar-vd${done ? ' done' : ''}">${head}</p><p class="ar-sub">${sub}</p>
+<ol class="ar-cs">${ARC.map(card).join('')}</ol>
+<div class="ar-lad">${lad('V')}${lad('M')}</div>
+<p class="ar-note">Los bonos se activan con 2 y con 4 cartas del mismo set: 3 dan el de 2 y 5 el de 4. Las líneas de skill de cada carta no dependen del set: tocá la carta arriba para ver cuáles llevan los top.</p></section>`;
+}
 export function gear(el, cur, kind) {
-if (LAST !== cur.ref.k) { OPEN.clear(); LAST = cur.ref.k; }
+if (LAST !== cur.ref.k) { SEL = null; LAST = cur.ref.k; }
 const C = X.curated(cur), T = C?.top?.[kind], S = T?.slots, its = cur.x.items || {}, eq = cur.d.equipment || [], by = new Map(eq.map(e => [e.slot, e]));
 const myCh = X.mine(cur, kind), G = gearView(cur.d, its, cur.x.boards || {}, T, myCh), gp = new Map(G.pieces.map(p => [p.slot, p]));
 const hyb = pvpAll(cur) >= HYB, KN = KIND_ES[kind], wk = /^\d{4}-\d\d-\d\d/.test(C?.v || '') ? `semana del ${C.v.slice(8, 10)}/${C.v.slice(5, 7)}` : '';
+const LB = new Map(X.SLOTS.flatMap(g => g[1]));
 const fam = s => (its[s]?.godStoneStat || []).map(g => godFam(g.icon)).filter(Boolean), dupG = fam(1)[0] && fam(1)[0] === fam(2)[0];
-const warn = (e, it, p) => {
-const W = [], pv = kind === 'pvp' || myCh.has('ms') ? 0 : (it.magicStoneStat || []).filter(m => isPvp(m.id)).length, x = S?.[p.cs], tIt = x?.items?.[0];
-if ((it.magicStoneSlotCount || 0) > (it.magicStoneStat || []).length) W.push('<p class="gv-w bad">Ranura de piedra de maná vacía</p>');
-if ((it.godStoneSlotCount || 0) > (it.godStoneStat || []).length) W.push('<p class="gv-w bad">Ranura de piedra sagrada vacía</p>');
-if (e.slot === 2 && dupG) W.push('<p class="gv-w bad">La misma piedra sagrada que el arma: aplica una sola</p>');
-if (pv) W.push(xRow('p', `gv-w pvp${hyb ? ' hyb' : ''}`, ` title="Solo suman contra jugadores${hyb ? `; ${HYB_T}` : ''}"`, `${pv} piedra${pv > 1 ? 's' : ''} PvP`, X.estBtn('ms', 'si', 'Es mi elección')));
-if (p.fixed) W.push(`<p class="gv-w fx">Líneas fijas: lo que cambia es la pieza.${tIt && ![tIt.id, ...(tIt.ids || [])].map(String).includes(String(it.id ?? e.id)) ? ` Los top ${KN} llevan <b>${esc(gname(tIt))}</b> (${often(tIt.share)}).` : ''}</p>`);
-return W.join('');
+const has = (e, i) => !!e && !!i && [i.id, ...(i.ids || [])].map(String).includes(String(e.id));
+const waste = (e, it, p) => {
+const W = [], pv = kind === 'pvp' || myCh.has('ms') || hyb ? 0 : (it?.magicStoneStat || []).filter(m => isPvp(m.id)).length;
+if ((it?.magicStoneSlotCount || 0) > (it?.magicStoneStat || []).length) W.push(esc('Ranura de piedra de maná vacía'));
+if ((it?.godStoneSlotCount || 0) > (it?.godStoneStat || []).length) W.push(esc('Ranura de piedra sagrada vacía'));
+if (e.slot === 2 && dupG) W.push(esc('La misma piedra sagrada que el arma: aplica una sola'));
+if (pv) W.push(`${pv} piedra${pv > 1 ? 's' : ''} de maná PvP: solo suman contra jugadores ${X.estBtn('ms', 'si', 'Es mi elección')}`);
+if (p?.sk.some(l => l.dead)) W.push(esc('Una línea de skill de una skill que no usás: vale 0'));
+return W;
 };
-const card = ([s, lb]) => {
+const hybN = it => hyb && kind !== 'pvp' && !myCh.has('ms') ? (it?.magicStoneStat || []).filter(m => isPvp(m.id)).length : 0;
+const other = (e, p) => { const L = S?.[p?.cs]?.items || [], t = L[0]; return t && t.share >= 0.25 && !L.some(i => i.share >= 0.25 && has(e, i)) ? t : null; };
+const pips = p => !p || p.fixed || !p.marks ? '' : `<span class="pips" aria-hidden="true">${[...p.lines, ...p.sk].map(l => `<i${l.st === 'ok' || l.st === 'mine' ? ' class="on"' : ''}></i>`).join('')}</span>`;
+const tile = ([s, lb]) => {
 const e = by.get(s), it = its[s], p = gp.get(s);
-if (!e) { const w = { lines: [], sk: [], ideal: s < 41 ? gvIdeal(S?.[CSLOT[s]], G.thin) : [] };
-return `<li class="gv-p empty"><span class="eq-i"></span><span class="eq-t"><small>${esc(lb)}</small><span class="eq-n">Vacío</span></span>${w.ideal.length ? gIdeal(w, s) : ''}</li>`; }
-return `<li class="gv-p ${X.gcls(e.grade)}" data-slot="${s}" id="gv-${s}">
-<button type="button" class="gv-ph" aria-haspopup="dialog"><span class="eq-i">${X.img(e.icon, 44)}${e.enchant ? `<b class="eq-en">+${e.enchant}</b>` : ''}</span>
-<span class="eq-t"><small>${esc(lb)}${it?.level ? ` · nivel ${it.level}` : ''}</small><span class="eq-n">${esc(gname(e))}</span></span></button>
-${p ? `<ul class="gv-l">${p.lines.map(l => gLine(p, l)).join('')}${p.sk.map(l => gLine(p, l, true)).join('')}</ul>${warn(e, it, p)}${p.ideal.length ? gIdeal(p, s) : ''}` : ''}</li>`;
+if (!e) return `<li><button type="button" class="gv-t empty" data-gs="${s}" aria-pressed="${SEL === s}" aria-label="${esc(lb)}: vacío"><span class="ic"></span><span class="gv-tl">${esc(lb)}</span><span class="gv-tp">Vacío</span></button></li>`;
+const W = waste(e, it, p), o = other(e, p), ok = p ? [...p.lines, ...p.sk].filter(l => l.st === 'ok' || l.st === 'mine').length : 0, tot = p ? p.lines.length + p.sk.length : 0;
+const al = `${lb}, ${gname(e)}${e.enchant ? `, +${e.enchant}` : ''}${p?.marks ? `, ${ok} de ${tot} líneas como los top` : ''}${o ? `, los top llevan otra pieza` : ''}${W.length ? ', con algo desperdiciado' : ''}`;
+return `<li><button type="button" class="gv-t ${X.gcls(e.grade)}" data-gs="${s}" aria-pressed="${SEL === s}" aria-label="${esc(al)}">
+<span class="ic">${X.img(e.icon, 48)}${e.enchant ? `<b>+${e.enchant}</b>` : ''}</span><span class="gv-tl">${esc(lb)}</span>
+<span class="gv-tp">${o && p?.fixed ? `<svg class="gv-sw" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 4h8l-2-2M10.5 8h-8l2 2"/></svg>` : pips(p)}</span>${W.length ? '<i class="gv-wd" aria-hidden="true"></i>' : ''}</button></li>`;
+};
+const detail = s => {
+const e = by.get(s), it = its[s], p = gp.get(s), lb = LB.get(s) || e?.slotName || '';
+if (!e) { const id = s < 41 ? gvIdeal(S?.[CSLOT[s]], G.thin) : [];
+return `<div class="gv-dh"><span class="ic s64 empty"></span><div><p class="gv-dn">Vacío</p><small>${esc(lb)}</small></div></div>${id.length ? `<h4 class="pj-sh3">Los top llevan acá</h4>${gIdeal({ ideal: id, lines: [], sk: [] })}` : ''}`; }
+const W = waste(e, it, p), o = other(e, p), ok = p ? [...p.lines, ...p.sk].filter(l => l.st === 'ok' || l.st === 'mine').length : 0, tot = p ? p.lines.length + p.sk.length : 0;
+const meta = [lb, it?.level && `nivel ${it.level}`, e.exceed && `amplificación +${e.exceed}`].filter(Boolean).map(esc).join(' · ');
+return `<div class="gv-dh ${X.gcls(e.grade)}"><span class="ic s64">${X.img(e.icon, 64)}${e.enchant ? `<b>+${e.enchant}</b>` : ''}</span><div><p class="gv-dn">${esc(gname(e))}</p><small>${meta}</small></div></div>
+${W.map(w => `<p class="gv-w">${w}</p>`).join('')}
+${hybN(it) ? `<p class="gv-w hyb">${hybN(it)} piedra${hybN(it) > 1 ? 's' : ''} de maná PvP: solo suman contra jugadores; ${HYB_T}</p>` : ''}
+${o ?`<p class="gv-oth"><svg class="gv-sw" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 4h8l-2-2M10.5 8h-8l2 2"/></svg><span>Los top ${esc(KN)} llevan <b>${esc(gname(o))}</b> (${often(o.share)}).</span></p>` : ''}
+${p && tot ? `<h4 class="pj-sh3">Tus líneas${p.marks ? `<small>${ok} de ${tot} como los top</small>` : ''}</h4><ul class="gv-l">${p.lines.map(l => gLine(p, l)).join('')}${p.sk.map(l => gLine(p, l, true)).join('')}</ul>` : ''}
+${p?.fixed ? `<p class="gv-fx">Líneas fijas: lo que cambia es la pieza.</p>` : ''}
+${p?.ideal.length ? `<h4 class="pj-sh3">Los top llevan acá</h4>${gIdeal(p)}` : ''}
+<button type="button" class="linkbtn gv-all" data-slot="${s}" aria-haspopup="dialog">Ver la pieza completa</button>`;
 };
 const why = String(C?.reasons?.top?.[kind] || `muestra chica (${T?.n || 0})`).replace(NOBRAND, '');
-const src = !C ? esc('No pude traer lo que usan los top: tus líneas, sin comparar.') : G.none ? esc(`Sin muestra para tu build (${why}): tus líneas, sin comparar.`)
-: `<b>${G.bien}</b> ✓ lo llevan los top de tu build · <b>${G.no}</b> ✗ no (${+T.n} personajes${wk ? `, ${esc(wk)}` : ''})${G.thin ? '. Son pocos: cuenta solo lo que llevan casi todos.' : ''}`;
-const g = C && kindGuess(cur.d, its, C.method?.kindSets).kind, pre = g && g !== kind && kind !== 'support' ? `<p class="cu-warn" role="note">Lo que tenés puesto parece ${KIND_ES[g]}: la ficha muestra solo el equipo puesto, así que contra ${KN} puede salir con muchas ✗.</p>` : '';
-el.innerHTML = `<section class="pj-sec gv" aria-labelledby="eq-h"><div class="gv-sum"><h3 id="eq-h" class="pj-h">Equipo</h3><p class="gv-src">${src}</p></div>${pre}
-${X.SLOTS.map(([t, l]) => `<h4 class="pj-h4">${t}</h4><ul class="gv-g">${l.map(card).join('')}</ul>`).join('')}${X.petHtml?.() || ''}</section>`;
-el.onclick = e => {
-const lb = e.target.closest('.gv-lb');
-if (lb) { e.stopPropagation(); lb.setAttribute('aria-expanded', String(lb.parentElement.classList.toggle('open'))); return; }
-const b = e.target.closest('.gv-ib');
-if (b || e.target.closest('.gv-i')) e.stopPropagation();
+const tot = (G.bien || 0) + (G.no || 0);
+const vd = !C ? `<p class="pj-vd">Tus piezas, sin comparar</p><p class="gv-src">${esc('No pude traer lo que usan los top.')}</p>`
+: G.none ? `<p class="pj-vd">Tus piezas, sin comparar</p><p class="gv-src">${esc(`Sin muestra para tu build: ${why}.`)}</p>`
+: `<p class="pj-vd"><b>${G.bien}</b> de ${tot} líneas como los top ${esc(KN)}</p><span class="meter gv-m" aria-hidden="true"><i style="--p:${tot ? (G.bien / tot).toFixed(3) : 0}"></i></span><p class="gv-src">${+T.n} personajes${wk ? ` · ${esc(wk)}` : ''}${G.thin ? ' · son pocos: cuenta solo lo que llevan casi todos' : ''}</p>`;
+const g = C && kindGuess(cur.d, its, C.method?.kindSets).kind, pre = g && g !== kind && kind !== 'support' ? `<p class="cu-warn" role="note">Lo que tenés puesto parece ${KIND_ES[g]}: la ficha muestra solo el equipo puesto, así que contra ${KN} pocas líneas van a coincidir.</p>` : '';
+const wasOpen = !!el.querySelector('#gv-sh')?.open;   // "Es mi elección" desde la hoja repinta: la hoja vuelve abierta en la misma pieza
+const tst = el.querySelector('#hub-toast'); if (tst) document.body.append(tst);
+if (SEL == null || !(by.has(SEL) || LB.has(SEL))) SEL = eq.some(e => e.slot === 1) ? 1 : eq[0]?.slot ?? 1;
+el.innerHTML = `<section class="pj-sec gv" aria-labelledby="eq-h"><h2 id="eq-h" class="sr">Equipo</h2><div class="gv-sum">${vd}</div>${pre}
+<div class="gv-w2"><div class="gv-gs">${X.SLOTS.map(([t, l]) => `<h3 class="pj-sh3">${t}</h3><ul class="gv-g">${l.map(tile).join('')}</ul>`).join('')}${X.petHtml?.() || ''}</div>
+<aside class="gv-d pj-lam" id="gv-d" aria-live="polite" aria-label="Detalle de la pieza">${detail(SEL)}</aside></div>
+${arcHtml(cur, T, myCh, by)}
+<dialog class="gv-sh" id="gv-sh" aria-label="Detalle de la pieza"><button type="button" class="iconbtn gv-shx" aria-label="Cerrar">${ico('i-x')}</button><div class="gv-shb"></div></dialog></section>`;
+const sheet = $('#gv-sh', el), wide = () => !matchMedia('(max-width:900px)').matches;
+if (wasOpen && !wide()) { $('.gv-shb', sheet).innerHTML = detail(SEL); sheet.showModal(); }
+el.onclick = ev => {
+if (ev.target.closest('.gv-shx') || ev.target === sheet) { sheet.close(); return; }
+const ln = ev.target.closest('.gv-ln.no');
+if (!ln) for (const x of el.querySelectorAll('.gv-ln.open')) x.classList.remove('open');   // tocar afuera la cierra
+if (ln && !ev.target.closest('.est')) { for (const x of el.querySelectorAll('.gv-ln.open')) if (x !== ln) x.classList.remove('open'); if (!ln.classList.toggle('open')) ln.blur(); return; }
+const b = ev.target.closest('[data-gs]');
 if (!b) return;
-const pn = $('#' + b.getAttribute('aria-controls'), el), o = pn.hidden, s = +pn.id.slice(5);
-pn.hidden = !o; b.setAttribute('aria-expanded', String(o));
-o ? OPEN.add(s) : OPEN.delete(s);
+SEL = +b.dataset.gs;
+for (const x of el.querySelectorAll('[data-gs]')) x.setAttribute('aria-pressed', String(x === b));
+if (wide()) { const d = $('#gv-d', el); d.innerHTML = detail(SEL); d.classList.remove('fresh'); void d.offsetWidth; d.classList.add('fresh'); }
+else { $('.gv-shb', sheet).innerHTML = detail(SEL); if (!sheet.open) sheet.showModal(); }
+};
+el.onkeydown = ev => {
+const b = ev.target.closest?.('[data-gs]'); if (!b || !/^Arrow(Left|Right|Up|Down)$/.test(ev.key)) return;
+const all = [...el.querySelectorAll('[data-gs]')], i = all.indexOf(b), cols = Math.round(b.closest('.gv-g').clientWidth / b.offsetWidth) || 5;
+const j = i + ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols })[ev.key];
+if (all[j]) { ev.preventDefault(); all[j].focus(); }
 };
 }
 function recB(r) {
@@ -365,16 +518,16 @@ return id && /^[A-Za-z0-9_-]+$/.test(slug) ? { id, slug, name: r.name, likes: r.
 const progOf = (C, k) => (C.recommended?.progresion || []).filter(r => !r.kind || r.kind === k);
 function recHtml(C, k) {
 const row = (r, i) => {
-const m = r.parts?.match != null ? pct(r.parts.match) : null;
-return `<li class="cu-r"><b class="cu-sc" style="--q:${+r.score || 0}%" title="Puntaje de 0 a 100: cuánto se parece a los top, votos, si es reciente y si coincide con las guías"><span>${esc(r.score)}</span></b>
-<span class="cu-rm"><b class="bl-nm">${esc(r.name || 'Build sin nombre')}</b><small>${X.nf(r.likes)} votos${r.updatedAt ? ` · ${ago(r.updatedAt)}` : ''}</small>
-${m != null ? `<span class="cu-mt" title="${esc(r.why || '')}"><span class="sh" role="img" aria-label="Se parece ${m} % a los top${r.comparedWith === 'all' ? ' de la clase' : ''}"><i style="--q:${m}%"></i></span><small>${m} % como los top${r.comparedWith === 'all' ? ' de la clase' : ''}</small>${(r.tags || []).includes('beginner-friendly') ? '<em class="tag gold">Para empezar</em>' : ''}</span>` : `<small class="cu-rw">${esc(r.why || '')}</small>`}</span>
-${recB(r) ? `<button type="button" class="btn" data-rver="${i}">Ver build</button>` : ''}</li>`;
+const m = r.parts?.match != null ? pct(r.parts.match) : null, nm = r.name || (r.updatedAt ? `Build del ${new Date(r.updatedAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}` : 'Build de jugadores');
+const body = `<b class="cu-sc" title="Puntaje de 0 a 100: cuánto se parece a los top, votos, si es reciente y si coincide con las guías">${esc(r.score)}</b>
+<span class="cu-rm"><b class="bl-nm${r.name ? '' : ' anon'}">${esc(nm)}</b><small>${X.nf(r.likes)} voto${r.likes === 1 ? '' : 's'}${r.updatedAt ? ` · ${ago(r.updatedAt)}` : ''}${(r.tags || []).includes('beginner-friendly') ? ' · para empezar' : ''}</small></span>
+${m != null ? `<span class="cu-mt" title="${esc(r.why || '')}"><small>${m} % como los top${r.comparedWith === 'all' ? ' de la clase' : ''}</small><span class="meter dim" aria-hidden="true"><i style="--p:${(m / 100).toFixed(2)}"></i></span></span>` : `<small class="cu-rw">${esc(r.why || '')}</small>`}`;
+return `<li class="cu-r">${recB(r) ? `<button type="button" class="cu-rb" data-rver="${i}" aria-label="${esc(`Ver build: ${nm}, puntaje ${r.score}`)}">${body}<span class="cu-ra" aria-hidden="true">›</span></button>` : `<div class="cu-rb">${body}</div>`}</li>`;
 };
 const main = C.recommended?.[k] || [], prog = progOf(C, k);
-return `<h3 class="pj-h">Builds recomendadas <small>${KIND_ES[k]} · de más a menos puntaje</small></h3>
+return `<h3 class="pj-sh3 cu-rh">Builds recomendadas <small>${KIND_ES[k]} · de más a menos puntaje</small></h3>
 ${main.length ? `<ol class="cu-rec">${main.map((r, i) => row(r, i)).join('')}</ol>` : whyP(C.reasons?.recommended?.[k] || `No hay builds ${KIND_ES[k]} con respaldo.`)}
-${prog.length ? `<details class="cu-prog"><summary>Para el que recién llega a 45 <small>${prog.length}</small></summary><ol class="cu-rec">${prog.map((r, i) => row(r, main.length + i)).join('')}</ol></details>` : ''}`;
+${prog.length ? `<details class="cu-prog fold"><summary>Para el que recién llega a 45 <small>${prog.length} build${prog.length > 1 ? 's' : ''}</small></summary><ol class="cu-rec">${prog.map((r, i) => row(r, main.length + i)).join('')}</ol></details>` : ''}`;
 }
 let repaint = null;                            // nombres ES/EN: sin ficha, nadie repinta la pestaña
 on('gamelang', () => repaint?.());
@@ -384,7 +537,7 @@ let K = kind;
 el.innerHTML = `<section class="pj-sec bl" aria-labelledby="bl-h">
 <div class="bl-top"><h2 id="bl-h" class="pj-h${cur ? ' sr' : ''}">Builds</h2>${cur ? '' : `<span class="sel"><select id="bl-cls" aria-label="Clase">${CLASSES.map(([k, l]) => `<option value="${k}"${k === cls ? ' selected' : ''}>${l}</option>`).join('')}</select></span>`}<button type="button" class="linkbtn" data-how>Cómo elegimos</button></div>
 <div class="cu"></div>
-<details class="bl-more" id="bl-more" hidden><summary>Más builds de jugadores <small>las más votadas, sin puntuar</small></summary>
+<details class="bl-more fold" id="bl-more" hidden><summary>Más builds de jugadores <small>las más votadas, sin puntuar</small></summary>
 <div class="seg bl-tags" role="group" aria-label="Etiqueta" id="bl-tg">${TAGS.map(([t, l]) => `<button type="button" data-tag="${t}" aria-pressed="${t === tag}">${l}</button>`).join('')}</div>
 <p class="pj-note bl-src"><em class="tag gold">De jugadores</em> Armadas y votadas por la comunidad. No son datos oficiales.</p>
 <div class="bl-out"></div></details></section>`;
@@ -490,7 +643,7 @@ let pool = null;
 if (it.subStatRandom && (it.subStats || []).length) try { pool = (await getLines(it.id)).items?.[it.id]?.lines; } catch { /* sin rango */ }
 const top = new Map((T?.lines || []).map(l => [l.id, l]));
 const li = (n, v, extra = '') => `<li><span>${esc(n)}</span><b>${v}</b>${extra}</li>`;
-const stN = s => ST[String(s.id || '').toLowerCase()]?.[0] || s.name;
+const stN = s => { const id = String(s.id || '').toLowerCase(); return ST[id] ? stLabel(id) : gname(s); };
 const main = (it.mainStats || []).map(s => li(stN(s), `${esc(s.value)}${+s.extra ? ` <em>+${esc(s.extra)}</em>` : ''}`)).join('');
 const maxed = [];
 const lines = (it.subStats || []).map(s => {
@@ -524,7 +677,7 @@ ${(it.surpassStats || []).length ? `<h4>Breakthrough <small>solo contra jugadore
 ${sk ? `<h4>Líneas de skill</h4><ul>${sk}</ul>` : ''}
 ${(it.magicStoneStat || []).length ? `<h4>Piedras de maná</h4><ul class="tip-ms">${it.magicStoneStat.map(s => li(stN(s), esc(s.value), msTag(s))).join('')}</ul>` : ''}
 ${msPv && msHyb ? `<p class="tip-want tip-hyb">Piedras PvP: solo suman contra jugadores; ${HYB_T}.</p>` : ''}
-${it.magicStoneSlotCount && msTop.size ? `<p class="tip-want">Piedras que más ponen los top ${KIND_ES[kind]} acá, de cada 100 ranuras: ${[...msTop.values()].slice(0, 3).map(x => `<b>${esc(x.name)}</b> (${pct(x.share)})`).join(', ')}.</p>` : ''}
+${it.magicStoneSlotCount && msTop.size ? `<p class="tip-want">Piedras que más ponen los top ${KIND_ES[kind]} acá, de cada 100 ranuras: ${[...msTop.values()].slice(0, 3).map(x => `<b>${esc(gname(x))}</b> (${pct(x.share)})`).join(', ')}.</p>` : ''}
 ${(it.godStoneStat || []).map(g => `<h4>Piedra sagrada${gTop.has(godFam(g.icon)) ? ` <em class="tag gold" title="La llevan ${often(gTop.get(godFam(g.icon)).share)} los top ${KIND_ES[kind]}">top</em>` : ''}</h4><p class="tip-gs ${X.gcls(g.grade)}"><b>${esc(g.name)}</b>${esc(g.desc || '')}</p>`).join('')}
 ${gWant.length || gEmpty ? `<p class="tip-want">${gEmpty ? 'La ranura de piedra sagrada está vacía. ' : ''}${gWant.length ? `Piedra sagrada que llevan los top ${KIND_ES[kind]}: ${gWant.map(x => `<b>${esc(godName(x.f, x.stoneEn))}</b> (${x.k != null ? `${x.k} de ${x.of}` : often(x.share)})`).join(', ')}.` : ''}</p>` : ''}
 ${(it.sources || []).length ? `<p class="tip-from">Sale de: ${esc(it.sources.join(', '))}</p>` : ''}`;

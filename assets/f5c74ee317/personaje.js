@@ -2,7 +2,8 @@ import {
 $, $$, esc, ico, norm, bind, fmtLeft, leftNext, store, profile, setProfile, serverList, serverName, SERVERS, SCHEDULE, FACCION, viewFaccion,
 PJ, TK, ROOT, toast, modal, announce, registerKey, lnaBlocked, LNA_MSG, setTitle, myChars, gname, galt, gclass, gameLang, on,
 } from './core.js';
-import { gateOf, ilvlOf, skillParts, skillGoal, kindGuess, plan, estilo, estOf, estSet, estPin, pinFirst, estEmpty, stations, useful, topLevels, specRecs, NODE_COST, STIG_CAP, LEVEL_CAP, isArcana, gearView } from './personaje-calc.js';
+import { gateOf, ilvlOf, skillParts, skillGoal, kindGuess, plan, estilo, estOf, estSet, estPin, pinFirst, estEmpty, estMig, stations, useful, topLevels, specRecs, NODE_COST, STIG_CAP, LEVEL_CAP, isArcana, setLang } from './personaje-calc.js';
+setLang(gameLang());   // nombres del juego en los textos de plan() (pasos, techo, piedras)
 const DEF_API = 'https://mora-server.tail3b8ec1.ts.net:8443';
 const API = (() => {
 const v = String(new URLSearchParams(location.search).get('api') || store.get('hub-pj-api', '') || '').replace(/\/$/, '');
@@ -40,7 +41,7 @@ const icoGame = (name, sz, cls = '') => `<img class="${cls}" src="${IC}${name}.w
 const GL = {
 il: ['Nivel de objeto', 'La suma de todo lo que llevás: el nivel de cada pieza y sus mejoras, las Arcanas y los nodos de Daevanion. Es lo que mira el juego para dejarte entrar a cada mazmorra.'],
 cp: ['Poder de combate', 'Un número general de fuerza que calcula el juego con tus stats. Sirve para compararte con otros; para entrar a una mazmorra manda el nivel de objeto.'],
-build: ['Build', 'Cómo armás el personaje según lo que hacés: Estándar para pegar en mazmorras, Healer para curar al grupo o PvP para pelear contra jugadores. Cambia los pasos, los nodos marcados y lo que te mostramos de los mejores.'],
+build: ['Build', 'Para qué armás el personaje. Estándar: mazmorras y contenido PvE; en Cantor y Clérigo es el punto medio entre daño y cura (ej. el Cantor con los dos mantras). Healer (Cantor y Clérigo): sos el único que cura, así que la supervivencia del grupo va antes que tu daño. PvP: contra jugadores; en general es tu equipo de siempre con piezas cambiadas (amuleto, arma) y otras mejoras. En el juego tenés presets para cada una: la ficha oficial muestra solo el que tenías puesto. Cambia los pasos, los nodos marcados y lo que te mostramos de los mejores.'],
 equipo: ['Equipo', 'Qué tan buenas son tus piezas, por su nivel base. El mejor equipo de hoy llega a 102. Para subirlo hay que conseguir piezas mejores.'],
 enc: ['Encantamiento', 'El «+» de cada pieza (+10, +15). Cada nivel suma nivel de objeto y stats a la pieza. Cada pieza tiene su tope.'],
 amp: ['Amplificación', 'Una mejora extra de cada pieza, de +1 a +5, con piedras de amplificación. Cada nivel suma 5 de nivel de objeto; en el arma y los accesorios también suma daño, en la armadura solo defensa.'],
@@ -55,7 +56,7 @@ stig: ['Estigmas', 'Skills especiales que van en 5 espacios aparte (el quinto se
 ariel: ['Ariel', 'El quinto tablero de Daevanion: da daño contra jefes. Sus nodos se abren con Fragmentos de Ariel de Expedición difícil (100 fragmentos = 1 cristal, hasta 30 por personaje).'],
 lineas: ['Líneas', 'Los stats extra de cada pieza, que salen al azar. Los mejores buscan ciertas líneas en cada pieza. En Equipo, tocá una pieza para ver qué tan alto te salió cada una.'],
 };
-const STEP_GL = { 'amp-arma': 'amp', 'amp-acc': 'amp', 'amp-arm': 'amp', 'amp-brac': 'amp', enc: 'enc', arc: 'arc', dae: 'dae', pts: 'pts', ariel: 'ariel', gear: 'il', gs: 'gs', 'gs-up': 'gs', ms: 'ms' };
+const STEP_GL = { 'amp-arma': 'amp', 'amp-acc': 'amp', 'amp-arm': 'amp', 'amp-brac': 'amp', enc10: 'enc', enc15: 'enc', 'enc-x': 'enc', 'ms-fill': 'ms', cambio: 'il', arc: 'arc', dae: 'dae', pts: 'pts', ariel: 'ariel', gear: 'il', gs: 'gs', 'gs-up': 'gs', ms: 'ms' };
 const gl = k => GL[k] ? `<button type="button" class="gl" data-que="${k}" aria-label="¿Qué es ${esc(GL[k][0].toLowerCase())}?" aria-expanded="false" aria-controls="pj-gl"></button>` : '';
 const glTip = Object.assign(document.createElement('div'), { id: 'pj-gl', className: 'pj-gl' });
 glTip.setAttribute('popover', 'auto');
@@ -172,7 +173,7 @@ const mySrv = r => r === profile().region ? profile().server || '' : '';
 selR.value = profile().region;
 fillServers(selR.value, mySrv(selR.value));
 selR.addEventListener('change', () => fillServers(selR.value, mySrv(selR.value)));
-let req = 0, last = null, retry = null, cur = null, again = false, TAB = 'pasos';
+let req = 0, last = null, retry = null, cur = null, again = false, TAB = document.documentElement.classList.contains('mini') ? 'pasos' : 'equipo';   // Equipo por defecto (pedido del dueño 06-12: los pasos son recomendaciones, van después); en mini, los pasos
 form.addEventListener('submit', e => {
 e.preventDefault();
 const q = inp.value.trim();
@@ -384,7 +385,15 @@ detailCache.set(key, x);
 c.x = x;
 c.err = null;
 if (cur === c) { paintBuild(); markIl(); paintPanel(); }
+loadEn(c);
 }
+function loadEn(c) {
+if (gameLang() !== 'en' || !c.x || c.xen || c.xenP) return;
+c.xenP = api('/api/sheet', { id: c.ref.id, server: c.ref.s, region: c.ref.r, lang: 'en' }, 60000)
+.then(v => { c.xen = v; if (cur === c && TAB === 'daevanion') paintPanel(); }, () => {});
+}
+const boardTxt = (c, id) => (gameLang() === 'en' && c.xen?.boards?.[id]) || c.x.boards[id];
+const nodeTxt = (c, id, n) => { const e = gameLang() === 'en' && c.xen?.boards?.[id]?.nodeList?.find(x => x.nodeId === n.nodeId) || n; return (e.effectList || []).map(x => x.desc).join(', ') || e.name; };
 let CUR = new Map();
 async function loadCurated(c) {
 const cls = CLS_KEY[c.d.profile.class];
@@ -401,7 +410,7 @@ CUR.set(cls, v); paint();
 }
 const curated = c => CUR.get(CLS_KEY[c.d.profile.class]) || null;
 const topSkills = (c, k) => topLevels(curated(c)?.top, k);
-const estStored = ref => ({ si: [], no: [], ...store.get(EST, {})[ref.k.toLowerCase()] });
+const estStored = ref => estMig({ si: [], no: [], ...store.get(EST, {})[ref.k.toLowerCase()] });
 const styleOf = (c, k) => { const s = estOf(estStored(c.ref), k), no = new Set(s.no); return new Set([...estilo(c.d, c.x?.items || {}, topSkills(c, k)), ...s.si].filter(x => !no.has(x))); };
 const setEst = (ref, key, v, k) => putEst(ref, estSet(estStored(ref), key, v, k));
 function putEst(ref, e) {
@@ -418,7 +427,7 @@ function savePaso() {
 if (!cur?.x || !own()) return;
 const k = kindOf(cur), P = plan(cur.d, cur.x.items, cur.x.boards, k, topSkills(cur, k), styleOf(cur, k)), g = gateOf(P.path.il);
 const hid = new Set(estStored(cur.ref).no), on = pinFirst(P.steps.filter(s => !hid.has('paso:' + s.id)), pinOf(cur, k, P.steps)), s = on.find(x => x.id !== 'gear') || on[0];
-const m = store.get(PASO, {}), lk = cur.ref.k.toLowerCase(), v = { t: s?.title || '', low: !!P.low, lv: +cur.d.profile.level || 0, il: P.path.il, nx: g.next ? g.next.short || g.next.name : '', need: g.need, at: cur.d.cachedAt || 0 };
+const m = store.get(PASO, {}), lk = cur.ref.k.toLowerCase(), v = { t: s?.title || '', low: !!P.low, lv: +cur.d.profile.level || 0, il: P.path.il, nx: g.next ? gname(g.next, 'short') || gname(g.next) : '', need: g.need, at: cur.d.cachedAt || 0 };
 if (JSON.stringify(m[lk]) === JSON.stringify(v)) return;
 delete m[lk];
 store.set(PASO, Object.fromEntries([...Object.entries(m), [lk, v]].slice(-8)));
@@ -434,9 +443,9 @@ const box = $('#pj-bld');
 if (!box || !cur) return;
 savePaso();
 const g = guess(cur), k = kindOf(cur), st = okKind(cur, kindStored(cur.ref));
-box.innerHTML = `<span class="pj-bl-l"><span id="pj-bl-l">Build</span>${gl('build')}</span>
-<div class="seg" role="group" aria-labelledby="pj-bl-l">${kindsOf(cur).map(([v, l]) => `<button type="button" data-kind="${v}" aria-pressed="${v === k}">${l}${v === g.kind && !st ? ' <small>sugerida</small>' : ''}</button>`).join('')}</div>
-${st ? '' : `<small class="pj-bl-why"${g.sig.length ? ` title="${esc(g.sig.join(', '))}"` : ''}>${own() ? 'Sugerida por lo que tenés puesto.' : 'Sugerida por lo que lleva puesto.'}</small>`}`;   // elegida: el botón apretado ya lo dice
+const why = (own() ? 'Sugerida por lo que tenés puesto' : 'Sugerida por lo que lleva puesto') + (g.sig.length ? `: ${g.sig.join(', ')}` : '');
+for (const [b, id] of [[box, 'pj-bl-l'], [$('#pj-bld2'), 'pj-bl-l2']]) if (b) b.innerHTML = `<span class="sr" id="${id}">Build</span>
+<div class="pj-kseg" role="group" aria-labelledby="${id}">${kindsOf(cur).map(([v, l]) => `<button type="button" data-kind="${v}" aria-pressed="${v === k}"${v === g.kind && !st ? ` title="${esc(why)}"` : ''}>${KGLYPH[v]}${l}${v === g.kind && !st ? ' <small>sugerida</small>' : ''}</button>`).join('')}</div>${gl('build')}`;
 }
 /* ---------- ficha ---------- */
 function paintChar() {
@@ -444,23 +453,30 @@ const { ref, d } = cur, p = d.profile, fav = isFav(ref), mine = mineOf(ref), all
 out.setAttribute('aria-busy', 'false');
 setTitle(`${p.name} · Personaje · Bitácora Daeva`);
 out.innerHTML = `<article class="pj-f" aria-labelledby="pj-nm">
-<div class="pj-top"><a class="pj-back" href="#" title="Volver al buscador (F)">${ico('i-r')}Personajes</a>
-${all.length ? `<nav class="pj-mine" aria-label="Mis personajes"><span>Mis personajes</span><ul>${all.map(c => `<li><a href="${esc(hashOf(c.pj.k))}"${same(c.pj, ref) ? ' aria-current="page"' : ''}>${clsIco(c.pj.c, 18)}${esc(c.pj.n)}${c.main ? `<span class="sr"> (principal)</span>${ico('i-star-on', 'pj-mst')}` : ''}</a></li>`).join('')}</ul></nav>` : ''}</div>
+${all.length > 1 || (all.length && !mine) ? `<nav class="pj-mine" aria-label="Mis personajes"><span>Mis personajes</span><ul>${all.map(c => `<li><a href="${esc(hashOf(c.pj.k))}"${same(c.pj, ref) ? ' aria-current="page"' : ''}>${clsIco(c.pj.c, 18)}${esc(c.pj.n)}${c.main ? `<span class="sr"> (principal)</span>${ico('i-star-on', 'pj-mst')}` : ''}</a></li>`).join('')}</ul></nav>` : ''}
 <header class="pj-hd">
-${img(p.image, 72, 'pj-pt pj-pt-l', '')}
+${IMG_OK.test(p.image || '') ? `<span class="pj-atm" aria-hidden="true">${img(p.image, 96)}</span>` : ''}
+<span class="pj-ptf">${img(p.image, 96, 'pj-pt pj-pt-l', '')}</span>
 <div class="pj-hm">
+<a class="pj-back" href="#" title="Volver al buscador (F)">${ico('i-r')}Personajes</a>
 <h2 id="pj-nm" class="pj-nm">${esc(p.name)}</h2>
-<p class="pj-meta">${clsIco(p.class)}<span>${esc(gclass(p.class))} · Nv ${+p.level || 0}</span><span>${esc(p.server || serverName(ref.s))}</span><span class="fac-${facOk(ref.f)}">${FACCION[ref.f]}</span>${p.legion ? `<span>Legión ${esc(p.legion)}</span>` : ''}</p>
+<p class="pj-meta">${clsIco(p.class)}<span>${esc(gclass(p.class))} · Nv ${+p.level || 0}</span><span>${esc(p.server || serverName(ref.s))}</span><span class="fac-${facOk(ref.f)}">${FACCION[ref.f]}</span>${p.legion ? `<span class="pj-leg">Legión ${esc(p.legion)}</span>` : ''}</p>
+<p class="pj-upd"><span id="pj-ago" class="cd"></span> · <button type="button" class="linkbtn" id="pj-ref"></button>${mine && !mine.main ? ' · <button type="button" class="linkbtn" id="pj-main">Usar como principal</button>' : ''}</p>
 </div>
-<dl class="pj-big"><div><dt>Poder de combate${gl('cp')}</dt><dd>${nf(p.combatPower)}</dd></div><div><dt>Nivel de objeto${gl('il')}</dt><dd id="pj-il">${nf(p.itemLevel)}</dd></div></dl>
+<div class="pj-num">
+<dl class="pj-big"><div><dt title="${esc(GL.il?.[1] || '')}">Nivel de objeto</dt><dd id="pj-il">${nf(p.itemLevel)}</dd></div><div><dt title="${esc(GL.cp?.[1] || '')}">Poder de combate</dt><dd>${nf(p.combatPower)}</dd></div></dl>
+${gateHtml(+p.level || 0, +p.itemLevel || 0)}
+</div>
 <div class="pj-acts">
 <button type="button" class="iconbtn" id="pj-fav" aria-pressed="${fav}" aria-label="Favorito" title="Favorito (G)">${ico(fav ? 'i-star-on' : 'i-star')}</button>
 <span id="pj-mio-slot">${mioBtn(ref)}</span>
 </div>
-<p class="pj-upd"><span id="pj-ago" class="cd"></span> · <button type="button" class="linkbtn" id="pj-ref"></button>${mine && !mine.main ? ' · <button type="button" class="linkbtn" id="pj-main">Usar como principal</button>' : ''}</p>
 </header>
+<div class="pj-bld pj-bld2" id="pj-bld2"></div>
+<div class="pj-bar">
+<nav class="pj-tabs" aria-label="Vistas de la ficha">${[['equipo', 'Equipo'], ['skills', 'Skills'], ['daevanion', 'Daevanion'], ['builds', 'Builds'], ['pasos', 'Próximos pasos', 'Pasos'], ['logros', 'Logros']].map(([k, l, sh]) => `<button type="button" data-tab="${k}" aria-pressed="${k === TAB}">${sh ? `<span class="pj-tl">${l}</span><span class="pj-ts" aria-hidden="true">${sh}</span>` : l}</button>`).join('')}</nav>
 <div class="pj-bld" id="pj-bld"></div>
-<nav class="seg pj-tabs" aria-label="Vistas de la ficha">${[['pasos', 'Próximos pasos'], ['equipo', 'Equipo'], ['skills', 'Skills'], ['daevanion', 'Daevanion'], ['logros', 'Logros'], ['builds', 'Builds']].map(([k, l]) => `<button type="button" data-tab="${k}" aria-pressed="${k === TAB}">${l}</button>`).join('')}</nav>
+</div>
 <div class="pj-x" id="pj-x"></div>
 <p class="pj-src">Datos públicos de la ficha oficial del juego, a través del servidor de la Bitácora (guarda cada ficha 30 min).</p>
 </article>`;
@@ -478,6 +494,18 @@ rb.disabled = left > 0;
 return left > 0 ? [`Refrescar en ${fmtLeft(left)}`, now + leftNext(left)] : ['Refrescar', Infinity];
 });
 }
+function gateHtml(lv, il) {
+if (lv && lv < LEVEL_CAP) return `<p class="pj-gate"><span class="meter" aria-hidden="true"><i style="--p:${(lv / LEVEL_CAP).toFixed(3)}"></i></span><span>Nivel <b>${lv}</b> de ${LEVEL_CAP}</span></p>`;
+const g = gateOf(il), nx = g.next;
+if (!nx) return `<p class="pj-gate"><span class="meter" aria-hidden="true"><i style="--p:1"></i></span><span>${g.cur ? esc(gname(g.cur, 'short') || gname(g.cur)) : 'Todo abierto'}</span></p>`;
+const p = Math.max(0, Math.min(1, (il - g.prev) / (nx.il - g.prev)));
+return `<p class="pj-gate" title="${esc(`${gname(nx)}: pide ${nf(nx.il)} de nivel de objeto`)}"><span class="meter" aria-hidden="true"><i style="--p:${p.toFixed(3)}"></i></span><span>${esc(gname(nx, 'short') || gname(nx))} · faltan <b>${nf(g.need)}</b></span></p>`;
+}
+const KGLYPH = {
+pve: '<svg class="kg" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8 17.2 10 10 17.2 2.8 10z"/><circle cx="10" cy="10" r="1.6" fill="currentColor" stroke="none"/></svg>',
+pvp: '<svg class="kg" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-pvp"/></svg>',
+support: '<svg class="kg" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16c0-7 4.5-11.5 12-12-.5 7.5-5 12-12 12z"/><path d="M4 16 11 9"/></svg>',
+};
 const mioBtn = ref => mineOf(ref)
 ? `<button type="button" class="btn ghost" id="pj-mio" aria-pressed="true" title="Sacarlo de Mis personajes (y de Tareas)">${ico('i-check')}Tuyo<span class="pj-quit">· Quitar</span></button>`
 : `<button type="button" class="btn gold" id="pj-mio" aria-pressed="false" title="Lo suma a Mis personajes y a Tareas">${ico('i-plus')}Es mi personaje</button>`;
@@ -492,7 +520,10 @@ n.title = t === il ? '' : `La cuenta pieza por pieza da ${nf(t)}: puede faltar u
 function paintPanel() {
 const x = $('#pj-x');
 if (!x || !cur) return;
+if (document.documentElement.classList.contains('mini')) TAB = 'pasos';   // mini no tiene pestañas: siempre los pasos (puede prenderse después de cargar)
 for (const b of $$('.pj-tabs button')) b.setAttribute('aria-pressed', String(b.dataset.tab === TAB));
+const nav = $('.pj-tabs'), on = nav?.querySelector('[aria-pressed=true]');
+if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - nav.offsetLeft - 16);
 if (TAB === 'builds') { x.innerHTML = '<p class="pj-load"><span class="pj-spin" aria-hidden="true"></span>Cargando…</p>'; const c = cur; mod().then(m => { if (cur === c && TAB === 'builds') m.view(x, c, { kind: kindOf(c) }); }, () => { x.innerHTML = '<p class="tip-err">No pude cargar esta vista. Revisá la conexión y recargá la página.</p>'; }); return; }
 if (TAB === 'logros') { const c = cur; lgMod().then(m => { if (cur === c && TAB === 'logros') m.view(x, c); }, () => { x.innerHTML = '<p class="tip-err">No pude cargar esta vista. Revisá la conexión y recargá la página.</p>'; }); return; }
 if (TAB === 'equipo') {
@@ -511,77 +542,87 @@ function waitHtml() {
 if (cur.err) return `<div class="pj-msg bad" role="alert"><h3>${esc((MSG[cur.err.kind] || MSG.server)(cur.err)[0])}</h3><p>Sin el detalle de las piezas y los tableros no puedo calcular esto. El resto de la ficha sigue andando.</p><button type="button" class="btn" id="pj-xretry">${ico('i-reset')}Reintentar</button></div>`;
 const [n, of, wait] = cur.prog || [0, 1];
 const t = wait ? `El servidor pide esperar ${wait} s para no saturar la ficha oficial (${n} de ${of})…` : of > 1 ? `Leyendo tus piezas y tableros: ${n} de ${of}…` : 'Leyendo tus piezas y tableros…';
-return `<div class="pj-wait" role="status"><span class="pj-spin" aria-hidden="true"></span>${t}</div>${TAB === 'pasos' ? '<div class="st-w st-sk"><ol class="st-l st-m">' + '<li class="st"></li>'.repeat(5) + '</ol><div class="wh"></div><p class="st-eq" aria-hidden="true"></p></div>' : ''}`;   // el orden de stepsHtml
+return `<div class="pj-wait" role="status"><span class="pj-spin" aria-hidden="true"></span>${t}</div>${TAB === 'pasos' ? `<div class="st-w st-sk" aria-hidden="true"><section class="st-m"><h3 class="pj-h">Qué hacer ahora</h3><ol class="st-l">${'<li class="st"></li>'.repeat(5)}</ol></section><section class="rt-w pj-lam"><h3 class="pj-sh3">Cómo vas</h3><p class="rt-vd"></p><ol class="rt-l">${'<li class="rt"></li>'.repeat(5)}</ol></section></div>` : ''}`;
 }
-/* ---------- próximos pasos: dónde estás, qué hacer y cómo vas ---------- */
-const gameIcon = (u, sz) => img(u, sz, 'st-ic');
+/* ---------- próximos pasos: el camino y cómo vas ---------- */
 const WAY = { Amplificación: 'amp', Encantamiento: 'enc', Arcanas: 'arc' };
 const ST_TXT = { equipo: 'Qué tan buenas son tus piezas', enc: 'El «+» de cada pieza', amp: 'La mejora extra, con piedras', arc: 'Las 5 cartas que suben skills', dae: 'Los 4 tableros base' };
 function whereHtml(P) {
-const il = P.path.il, roof = P.path.roof, W = P.path.ways, g = gateOf(il), nx = g.next;
-const lo = g.cur?.il ?? Math.max(0, il - 200), hi = Math.max(roof, nx?.il ?? roof, il + 1), at = x => ((x - lo) / (hi - lo) * 100).toFixed(2) + '%';
-const name = x => esc(x.short || x.name), y = own();
-const txt = !nx ? (y ? 'Ya entrás a todo el contenido que pide nivel de objeto.' : 'Ya entra a todo el contenido que pide nivel de objeto.')
-: `${g.cur?.in ? `Ya ${y ? 'entrás' : 'entra'} a <b>${esc(g.cur.in)}</b>. ` : ''}Para <b>${name(nx)}</b> ${y ? 'te' : 'le'} falta${g.need > 1 ? 'n' : ''} <b>${nf(g.need)}</b>: ${roof >= nx.il ? `${y ? 'te' : 'le'} alcanza mejorando lo que ${y ? 'tenés' : 'tiene'}.` : `${y ? 'vas' : 'va'} a necesitar mejor equipo.`}`;
-return `<section class="wh" aria-labelledby="wh-h"><h3 class="wh-h" id="wh-h">Dónde estás${gl('il')}</h3>
-<div class="wh-bar" role="img" aria-label="${esc(`Nivel de objeto ${nf(il)}${nx ? `; ${nx.short || nx.name} pide ${nf(nx.il)}` : ''}; mejorando lo que tenés llegás a ${nf(roof)}`)}">
-<i class="wh-now" style="--w:${at(il)}"></i>${W.map(w => `<i class="w-${WAY[w[0]] || 'dae'}" style="--w:${(w[1] / (hi - lo) * 100).toFixed(2)}%"></i>`).join('')}
-${nx ? `<b class="wh-g" style="--x:${at(nx.il)}"><span>${nf(nx.il)}</span></b>` : ''}</div>
-<p class="wh-t">${txt}</p>
-${W.length ? `<ul class="rt-k" aria-label="Lo que suma cada mejora al nivel de objeto">${W.map(w => `<li class="w-${WAY[w[0]] || 'dae'}"><i></i>${esc(w[0])} <b>+${nf(w[1])}</b></li>`).join('')}</ul>` : ''}</section>`;
+const roof = P.path.roof, g = gateOf(P.path.il), nx = g.next, y = own();
+const name = x => esc(gname(x, 'short') || gname(x));
+return !nx ? (y ? 'Ya entrás a todo el contenido que pide nivel de objeto.' : 'Ya entra a todo el contenido que pide nivel de objeto.')
+: `${g.cur?.in ? `Ya ${y ? 'entrás' : 'entra'} a <b>${esc(gname(g.cur, 'in'))}</b>. ` : ''}Para <b>${name(nx)}</b> ${y ? 'te' : 'le'} falta${g.need > 1 ? 'n' : ''} <b>${nf(g.need)}</b>: ${roof >= nx.il ? `${y ? 'te' : 'le'} alcanza mejorando lo que ${y ? 'tenés' : 'tiene'}.` : `${y ? 'vas' : 'va'} a necesitar mejor equipo.`}`;
 }
 function levelHtml(lv) {
 const y = own();
-lv = +lv || 0;
-return `<section class="wh" aria-labelledby="wh-h"><h3 class="wh-h" id="wh-h">Dónde estás</h3>
-<p class="wh-n"><b>Nivel ${lv}</b><span>de ${LEVEL_CAP}</span></p>
-<div class="wh-bar" role="img" aria-label="Nivel ${lv} de ${LEVEL_CAP}"><i class="wh-now" style="--w:${(lv / LEVEL_CAP * 100).toFixed(2)}%"></i></div>
-<p class="wh-t">Lo que más rinde ahora es subir de nivel con la historia. En nivel ${LEVEL_CAP}, acá ${y ? 'vas' : 'va'} a ver qué mejorar primero y cómo ${y ? 'estás' : 'está'} contra los mejores.</p></section>`;
+return `Nivel <b>${+lv || 0}</b> de ${LEVEL_CAP}. Lo que más rinde ahora es subir de nivel con la historia; en el ${LEVEL_CAP}, acá ${y ? 'vas' : 'va'} a ver qué mejorar primero y cómo ${y ? 'estás' : 'está'} contra los mejores.`;
 }
+const heroOf = g => {
+const i = g.findIndex(t => /^\+[\d.,]+ de nivel de objeto/.test(t)), j = i >= 0 ? i : g.findIndex(t => /^\+[\d.,]+ \S/.test(t));
+const m = j >= 0 && g[j].match(/^(\+[\d.,]+) (?:de )?(nivel de objeto|niveles? de \S+|\S+)(.*)$/);
+if (!m) return [null, g];
+const rest = g.filter((_, k) => k !== j);
+if (m[3].trim()) rest.unshift(m[3].trim().replace(/^./, c => c.toUpperCase()));
+return [[m[1], m[2]], rest];
+};
 const ST_VIS = 5;
 const estBtn = (key, v, t, cls = '', tt = '') => `<button type="button" class="linkbtn est${cls ? ' ' + cls : ''}" data-est="${esc(key)}" data-v="${v}"${tt ? ` title="${esc(tt)}"` : ''}>${t}</button>`;
 function stepsHtml() {
 const k = kindOf(cur), P = plan(cur.d, cur.x.items, cur.x.boards, k, topSkills(cur, k), styleOf(cur, k)), st = stations(cur.d, cur.x.items, cur.x.boards), y = own();
 const C = curated(cur), noTop = !P.low && C?.top && !C.top[k]?.slots;
 const cl = gclass(cur.d.profile.class), tot = C?.top?.all?.n || 0;
-const src = !P.low && C?.top && /^\d{4}-\d\d-\d\d/.test(C.v || '') ? `Los top: ${noTop ? `los ${tot} ${cl}` : `${C.top[k]?.n || 0} ${cl} ${KIND_ES[k]} de los ${tot}`} con más poder de combate de Global · semana del ${C.v.slice(8, 10)}/${C.v.slice(5, 7)}` : '';
+const ofN = C?.top?.[k]?.from?.pool ? C.method?.pool?.screened || 200 : tot;
+const src = !P.low && C?.top && /^\d{4}-\d\d-\d\d/.test(C.v || '') ? `Los top: ${noTop ? `los ${tot} ${cl}` : `${C.top[k]?.n || 0} ${cl} ${KIND_ES[k]} de los ${ofN}`} con más poder de combate de Global · semana del ${C.v.slice(8, 10)}/${C.v.slice(5, 7)}` : '';
 const note = !noTop ? '' : `Sin top ${KIND_ES[k]} esta semana: ${y ? 'te comparamos' : 'lo comparamos'} con los top de toda la clase${k === 'support' ? ', que pegan y no curan. Tomalo como orientación.' : '.'}`;
 const by = new Map((cur.d.equipment || []).map(e => [e.slot, e]));
-const G = C?.top?.[k]?.slots ? gearView(cur.d, cur.x.items, cur.x.boards, C.top[k], styleOf(cur, k)) : null;
-const eqT = G ? `Equipo: <b>${G.bien}</b> stat${G.bien === 1 ? '' : 's'} como los top, <b>${G.no}</b> no` : 'Equipo: tus piezas, línea por línea';
-const eqL = document.documentElement.classList.contains('mini') ? `<p class="st-eq">${eqT}</p>` : `<button type="button" class="st-eq" data-tab="equipo">${eqT}<span class="st-eqv"> · ver</span></button>`;
 const hid = new Set(estStored(cur.ref).no.filter(x => x.startsWith('paso:')).map(x => x.slice(5))), off = P.steps.filter(s => hid.has(s.id));
 const pin = pinOf(cur, k, P.steps), on = pinFirst(P.steps.filter(s => !hid.has(s.id)), pin);
 const act = on.filter(s => s.id !== 'gear'), gear = on.find(s => s.id === 'gear'), nVis = gear ? ST_VIS - 1 : ST_VIS;
 const more = act.slice(nVis), cheapN = more.filter(s => s.cheap).length;
-const pinBtn = s => s.id === 'gear' ? '' : `<button type="button" class="linkbtn st-pn" data-pin="${s.id}" data-v="${s.id === pin ? '' : s.id}" title="${s.id === pin ? 'Soltar' : 'Fijar primero'}">${ico('i-pin')}<span class="sr">${s.id === pin ? 'Soltar' : 'Fijar primero'}</span></button>`;
-const li = (s, i) => `<li class="st${s.id === pin ? ' st-fx' : ''}" data-step="${s.id}">
-<span class="st-n">${i + 1}</span>
-${s.icon ? gameIcon(s.icon, 48) : s.board ? icoGame('board_icon_unique_open', 48, 'st-ic') : s.id === 'lvl' && CLS_FILE[cur.d.profile.class] ? icoGame('UT_Class_' + CLS_FILE[cur.d.profile.class] + '_Large', 48, 'st-ic') : '<span class="st-ic" aria-hidden="true"></span>'}
-<div class="st-b"><p class="st-th"><b class="st-t">${esc(s.title)}</b>${s.id === pin ? '<em class="st-fj">fijado</em>' : ''}${s.cheap ? '<em class="st-ch">barato</em>' : ''}${gl(s.id.startsWith('stig') ? 'stig' : s.T ? 'spec' : STEP_GL[s.id])}</p>
-<ul class="st-g">${s.gain.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-${s.skills ? `<ul class="st-sk2">${s.skills.map(x => `<li>${img(x.icon, 24)}<span>${esc(x.name)} <b>+${x.n}</b>${x.T ? ` <em>llega a ${x.T}</em>` : ''}</span></li>`).join('')}</ul>` : ''}
-${s.cost || s.sure !== 'seguro' ? `<small class="st-c">${esc(s.cost || '')}${s.sure === 'seguro' ? '' : ' <em class="st-s" title="Depende de cosas que la ficha no muestra o de promedios">aprox.</em>'}</small>` : ''}
-${s.detail ? `<details class="st-d"><summary>Ver el detalle</summary><small>${esc(s.detail)}</small>${s.own ? estBtn(s.own, 'no', 'Sugerime lo de los top') : ''}</details>` : ''}
-${P.low ? '' : `<p class="st-x">${s.ch ? estBtn(s.ch, 'si', 'Es mi elección') : ''}${pinBtn(s)}${estBtn('paso:' + s.id, 'no', `${ico('i-x')}<span class="sr">No me interesa</span>`, 'st-no', 'No me interesa')}</p>`}</div></li>`;
+const pinBtn = s => s.id === 'gear' ? '' : `<button type="button" class="linkbtn st-pn" data-pin="${s.id}" data-v="${s.id === pin ? '' : s.id}">${s.id === pin ? 'Soltar' : 'Fijar primero'}</button>`;
+const ic = (s, z) => `<span class="ic${z === 64 ? ' s64' : ''}">${s.icon ? img(s.icon, z, 'st-ic') : s.board ? icoGame('board_icon_unique_open', z, 'st-ic') : s.id === 'lvl' && CLS_FILE[cur.d.profile.class] ? icoGame('UT_Class_' + CLS_FILE[cur.d.profile.class] + '_Large', z, 'st-ic') : ''}</span>`;
+const body = s => {
+const q = s.id.startsWith('stig') ? 'stig' : s.T ? 'spec' : STEP_GL[s.id];
+return (GL[q] ? `<p class="st-q" data-gl="${q}"><b>${esc(GL[q][0])}.</b> ${esc(GL[q][1])}</p>` : '')
++ (s.skills ? `<ul class="st-sk2">${s.skills.map(x => `<li>${img(x.icon, 24)}<span>${esc(x.name)} <b>+${x.n}</b>${x.T ? ` <em>llega a ${x.T}</em>` : ''}</span></li>`).join('')}</ul>` : '')
++ (s.detail ? `<p class="st-dt">${esc(s.detail)}${s.own ? ' ' + estBtn(s.own, 'no', 'Sugerime lo de los top') : ''}</p>` : '')
++ (P.low ? '' : `<p class="st-x">${s.ch ? estBtn(s.ch, 'si', 'Es mi elección') : ''}${pinBtn(s)}${estBtn('paso:' + s.id, 'no', 'No me interesa', 'st-no')}</p>`);
+};
+const fold = (s, row) => { const b = body(s); return b ? `<details class="st-f"><summary class="st-row">${row}</summary><div class="st-o">${b}</div></details>` : `<div class="st-row">${row}</div>`; };
+const li = (s, i) => {
+const [h, rest] = heroOf(s.gain);
+return `<li class="st${s.id === pin ? ' st-fx' : ''}" data-step="${s.id}">${fold(s, `<span class="st-n">${i + 1}</span>${ic(s, i ? 48 : 64)}
+<span class="st-b"><span class="st-th"><b class="st-t">${esc(s.title)}</b>${s.id === pin ? '<em class="st-fj">fijado</em>' : ''}${s.cheap ? '<em class="st-ch">barato</em>' : ''}</span>${rest.length ? `<span class="st-g">${rest.map(t => `<span>${esc(t)}</span>`).join('')}</span>` : ''}${s.skills ? `<span class="st-ski" aria-hidden="true">${s.skills.map(x => `<span class="ic">${img(x.icon, 28)}<b>+${x.n}</b></span>`).join('')}</span>` : ''}${s.cost || s.sure !== 'seguro' ? `<span class="st-c">${esc(s.cost || '')}${s.sure === 'seguro' ? '' : ' <em class="st-s" title="Depende de cosas que la ficha no muestra o de promedios">aprox.</em>'}</span>` : ''}</span>
+${h ? `<span class="st-v"><b>${esc(h[0])}</b><small>${esc(h[1])}</small></span>` : ''}`)}</li>`;
+};
+const roofLi = s => {
+const il = P.path.il, roof = P.path.roof, top = +String(s.gain[0] || '').replace(/\D/g, '') || 0;
+const hi = Math.max(il + 1, roof, top), lo = Math.max(0, il - (hi - il) / 4), at = x => ((x - lo) / (hi - lo)).toFixed(4);
+const lb = (c, t, x) => `<span class="st-sl st-sl-${c}" style="--p:${at(x)}">${t} <b>${nf(x)}</b></span>`;
+const sc = `<span class="st-sc" role="img" aria-label="${esc(`${y ? 'Tenés' : 'Tiene'} ${nf(il)} de nivel de objeto; mejorando lo que ${y ? 'tenés llegás' : 'tiene llega'} a ${nf(roof)}${top ? `; los top, ${nf(top)}` : ''}`)}" style="--a:${at(il)};--b:${at(roof)}${top ? `;--c:${at(top)}` : ''}">
+<span class="st-sls" aria-hidden="true">${lb('me', y ? 'vos' : 'ahora', il)}${lb('roof', 'techo', roof)}${top ? lb('top', 'los top', top) : ''}</span>
+<span class="st-tr" aria-hidden="true"><i class="st-ta"></i><i class="st-tb"></i><i class="st-mk st-mk-me"></i><i class="st-mk st-mk-roof"></i>${top ? '<i class="st-mk st-mk-top"></i>' : ''}</span></span>`;
+return `<li class="st st-roof" data-step="gear">${fold(s, `<span class="st-n" aria-hidden="true"></span><span class="st-b"><span class="st-th"><b class="st-t">Hasta dónde llega este equipo</b></span>${sc}${s.gain.length > 1 ? `<span class="st-g">${s.gain.slice(1).map(t => `<span>${esc(t.replace(/^./, c => c.toUpperCase()))}</span>`).join('')}</span>` : ''}</span>`)}</li>`;
+};
 const steps = act.slice(0, nVis).map(li).join('')
-+ (more.length ? `<li class="st-more"><details><summary>Ver ${more.length} paso${more.length > 1 ? 's' : ''} más${cheapN ? ` <small>· ${cheapN} barato${cheapN > 1 ? 's' : ''}</small>` : ''}</summary><ol class="st-l">${more.map((s, i) => li(s, nVis + i)).join('')}</ol></details></li>` : '')
-+ (gear ? li(gear, act.length) : '');
++ (more.length ? `<li class="st-more"><details><summary><span class="st-n" aria-hidden="true"></span>Ver ${more.length} paso${more.length > 1 ? 's' : ''} más${cheapN ? ` <small>· ${cheapN} barato${cheapN > 1 ? 's' : ''}</small>` : ''}</summary><ol class="st-l">${more.map((s, i) => li(s, nVis + i)).join('')}</ol></details></li>` : '')
++ (gear ? roofLi(gear) : '');
 const pic = { equipo: by.get(5)?.icon || by.get(1)?.icon, enc: by.get(1)?.icon, arc: by.get(41)?.icon };
-const sIco = s => s.k === 'amp' ? icoGame('Icon_Item_Enchant_Amplify_A_001', 36, 'rt-i') : s.k === 'dae' ? icoGame('board_icon_legend_open', 36, 'rt-i') : img(pic[s.k], 36, 'rt-i');
-const route = st.map(s => { const q = s.of ? Math.min(1, s.v / s.of) : 0; return `<li class="rt rt-${s.k}"${s.tip ? ` title="${esc(s.tip)}"` : ''}>${sIco(s)}
-<span class="rt-t"><b>${s.t}</b><small>${ST_TXT[s.k] || ''}</small></span>
-<span class="rt-v"><b>${Math.round(q * 100)} %</b><small>${s.k === 'equipo' ? `nivel ${nf(s.v)} de ${nf(s.of)}` : s.k === 'dae' ? `${nf(s.v)} de ${nf(s.of)} puntos` : `${nf(s.v)} de ${nf(s.of)}`}</small></span>
-<span class="rt-r" style="--q:${Math.round(q * 100)}%"><i></i></span></li>`; }).join('');
+const sIco = s => `<span class="ic s32">${s.k === 'amp' ? icoGame('Icon_Item_Enchant_Amplify_A_001', 32, 'rt-i') : s.k === 'dae' ? icoGame('board_icon_legend_open', 32, 'rt-i') : img(pic[s.k], 32, 'rt-i')}</span>`;
+const way = Object.fromEntries(P.path.ways.map(w => [WAY[w[0]] || 'dae', w[1]]));
+const route = st.map(s => {
+const q = s.of ? Math.min(1, s.v / s.of) : 0, w = way[s.k], vs = s.k === 'equipo' ? `nivel ${nf(s.v)} de ${nf(s.of)}` : s.k === 'dae' ? `${nf(s.v)} de ${nf(s.of)} puntos` : `${nf(s.v)} de ${nf(s.of)}`;
+return `<li class="rt rt-${s.k}"><button type="button" class="rt-a" data-tab="${s.k === 'dae' ? 'daevanion' : 'equipo'}" title="${esc(`${ST_TXT[s.k]}: ${vs}${w ? `. Al tope suma ${nf(w)} de nivel de objeto` : ''}${s.tip ? `. ${s.tip}` : ''}`)}">${sIco(s)}<b class="rt-t">${s.t}</b><span class="rt-v">${Math.round(q * 100)} %</span><span class="meter" aria-hidden="true"><i style="--p:${q.toFixed(3)}"></i></span><small class="rt-p">${w ? `+${nf(w)} posibles` : esc(vs)}</small></button></li>`;
+}).join('');
 return `<div class="st-w">
 <section class="pj-sec st-m" aria-labelledby="st-h"><h3 id="st-h" class="pj-h">Qué hacer ahora <small>${P.low ? `hasta nivel ${LEVEL_CAP}` : 'primero lo que más rinde'}</small></h3>
 ${note ? `<p class="st-note" role="note">${esc(note)}</p>` : ''}
 ${on.length ? `<ol class="st-l">${steps}</ol>` : off.length ? '<p class="pj-empty">Apagaste todos los pasos. Si querés volver a ver alguno, está acá abajo.</p>' : '<p class="pj-empty">No veo pasos con lo que muestra la ficha: equipo, amplificación, Arcanas y Daevanion están al tope. Lo que sigue es cambiar de equipo.</p>'}
-${off.length ? `<details class="st-off"><summary>Pasos que apagaste (${off.length})</summary><ul>${off.map(s => `<li data-step="${s.id}"><span>${esc(s.title)}</span>${estBtn('paso:' + s.id, '', 'Volver a mostrar')}</li>`).join('')}</ul></details>` : ''}
+${off.length ? `<details class="st-off fold"><summary>Pasos que apagaste (${off.length})</summary><ul>${off.map(s => `<li data-step="${s.id}"><span>${esc(s.title)}</span>${estBtn('paso:' + s.id, '', 'Volver a mostrar')}</li>`).join('')}</ul></details>` : ''}
 ${src ? `<p class="st-src">${esc(src)}</p>` : ''}</section>
-${P.low ? levelHtml(cur.d.profile.level) : whereHtml(P)}
-${P.low ? '' : eqL}
-${P.low ? '' : `<section class="rt-w" aria-labelledby="rt-h"><h3 class="wh-h" id="rt-h">Cómo vas</h3><ol class="rt-l">${route}</ol></section>`}
+<section class="rt-w pj-lam" aria-labelledby="rt-h"><h3 class="pj-sh3" id="rt-h">Cómo vas${gl('il')}</h3>
+<p class="rt-vd">${P.low ? levelHtml(cur.d.profile.level) : whereHtml(P)}</p>
+${P.low ? '' : `<ol class="rt-l">${route}</ol>`}</section>
 </div>`;
 }
 /* ---------- equipo ---------- */
@@ -595,12 +636,8 @@ const eq = cur.d.equipment || [], by = new Map(eq.map(e => [e.slot, e])), known 
 const groups = SLOTS.map(([t, l]) => [t, l.map(([s, lb]) => [s, lb, by.get(s)])]);
 const extra = eq.filter(e => !known.has(e.slot)).map(e => [e.slot, e.slotName, e]);    // un slot nuevo de la ficha no se pierde
 if (extra.length) groups[2][1].push(...extra);
-return `<section class="pj-sec gvs" aria-labelledby="eq-h" aria-busy="true"><div class="gv-sum"><h3 id="eq-h" class="pj-h">Equipo</h3><p class="gv-src">${cur.x ? 'Comparando tus piezas con los top…' : 'Leyendo tus piezas…'}</p></div>
-${groups.map(([t, l]) => `<h4 class="pj-h4">${t}</h4><ul class="gv-g">${l.map(([s, lb, e]) => !e
-? `<li class="gv-p empty"><span class="eq-i"></span><span class="eq-t"><small>${esc(lb)}</small><span class="eq-n">Vacío</span></span></li>`
-: `<li class="gv-p ${gcls(e.grade)}" data-slot="${s}"><button type="button" class="gv-ph" aria-haspopup="dialog"><span class="eq-i">${img(e.icon, 44)}${e.enchant ? `<b class="eq-en">+${e.enchant}</b>` : ''}</span>
-<span class="eq-t"><small>${esc(lb)}${it[e.slot]?.level ? ` · nivel ${it[e.slot].level}` : ''}</small><span class="eq-n">${esc(gname(e))}</span></span></button></li>`).join('')}</ul>`).join('')}
-${petHtml()}</section>`;
+return `<section class="pj-sec gv gvs" aria-labelledby="eq-h" aria-busy="true"><h2 id="eq-h" class="sr">Equipo</h2><div class="gv-sum"><p class="pj-vd">${cur.x ? 'Comparando tus piezas con los top…' : 'Leyendo tus piezas…'}</p><span class="meter gv-m" aria-hidden="true"><i style="--p:0"></i></span><p class="gv-src">&nbsp;</p></div>
+<div class="gv-w2"><div class="gv-gs">${groups.map(([t, l]) => `<h3 class="pj-sh3">${t}</h3><ul class="gv-g">${l.map(([s, lb, e]) => `<li><span class="gv-t ${e ? gcls(e.grade) : 'empty'}"><span class="ic">${e ? img(e.icon, 48) : ''}${e?.enchant ? `<b>+${e.enchant}</b>` : ''}</span><span class="gv-tl">${esc(lb)}</span><span class="gv-tp">${e ? '' : 'Vacío'}</span></span></li>`).join('')}</ul>`).join('')}${petHtml()}</div><aside class="gv-d pj-lam" aria-hidden="true"></aside></div></section>`;
 }
 const petHtml = () => `<div class="pj-pw">${cur.d.pet ? `<span>${img(cur.d.pet.icon, 36)}<small>Pet</small> ${esc(gname(cur.d.pet))} · Nv ${+cur.d.pet.level || 0}</span>` : ''}${cur.d.wings ? `<span>${img(cur.d.wings.icon, 36)}<small>Alas</small> ${esc(gname(cur.d.wings))}${cur.d.wings.enchant ? ` +${cur.d.wings.enchant}` : ''}</span>` : ''}</div>`;
 /* ---------- skills: ícono, nombre (con el juego en inglés, el español chico abajo: la interfaz es en español), tu nivel y la meta ---------- */
@@ -611,33 +648,35 @@ const top = topSkills(cur, k), use = s => useful(s, parts.get(String(s.id))), SP
 const goal = new Map(sk.map(s => [s.id, skillGoal(top, s)])), anyGoal = [...goal.values()].some(Boolean);
 const sub = new Set(k === 'support' && top.cls ? [] : sk.filter(s => (s.category === 'Dp' ? s.equipped && s.level > 0 : use(s)) && s.level < goal.get(s.id)).map(s => s.id));
 let spN = 0;
-const spHtml = s => {
-const R = specRecs(SP, k, String(s.id), s.level);
-if (!R?.list.length) return '';
-spN ||= R.n;
-return `<details class="sk-sp"><summary>Mejoras: ${R.on ? `${R.on} de ${R.list.length} disponibles` : `ninguna todavía (la primera, en Nv ${R.list[0].at})`}</summary><ul>${R.list.map(o =>
-`<li${o.on ? '' : ' class="no"'}><span>${o.on ? '' : 'a '}Nv ${o.at}</span> <span>${esc(gname(o))}</span> <span>${o.free ? 'a gusto · ' : ''}${o.k}/${o.of}</span></li>`).join('')}</ul></details>`;
-};
 const row = s => {
-const sp = s.category === 'Active' && use(s) ? spHtml(s) : '', x = parts.get(String(s.id)) || { base: s.level, dae: 0, gear: 0, arc: 0 }, nm = skName(s);
+const R = s.category === 'Active' && use(s) ? specRecs(SP, k, String(s.id), s.level) : null, sp = R?.list.length ? R : null;
+if (sp) spN ||= sp.n;
+const x = parts.get(String(s.id)) || { base: s.level, dae: 0, gear: 0, arc: 0 }, nm = skName(s);
 const stig = s.category === 'Dp', max = stig ? STIG_CAP : Math.max(25, s.level), g = goal.get(s.id), done = g && s.level >= g;
 const desc = `Nivel ${s.level || 0}${!g ? '' : done ? ` · ya llegaste a lo de los mejores (${g})` : ` · los mejores la tienen en ${g}`}`;
-return `<li class="sk${use(s) || stig ? '' : ' off'}${done ? ' done' : ''}${sp && ' has-sp'}" data-sk="${s.id}"${sub.has(s.id) ? ' data-g="sub"' : ''}>
-${img(s.icon, 40, 'sk-ic')}<span class="sk-n"><b>${esc(gname(nm))}</b>${gameLang() === 'en' && galt(nm) ? `<small lang="es">${esc(galt(nm))}</small>` : ''}</span>
-<span class="sk-bar${done ? ' ok' : ''}" role="img" aria-label="${esc(desc)}" data-parts="${stig ? s.level : [x.base, x.dae, x.gear, x.arc].join(',')}"><i style="--w:${(s.level / max * 100).toFixed(2)}%"></i>${g ? `<b class="sk-tl" style="--p:${(Math.min(g, max) / max).toFixed(4)}" aria-hidden="true">${g}</b>` : ''}</span>
-<b class="sk-lv">${done ? '<span class="sk-ck" aria-hidden="true">✓</span>' : ''}${s.level || '—'}${g && !done ? `<span class="sk-to" aria-hidden="true">→ ${g}</span>` : ''}</b>${!use(s) && !stig ? '<small class="sk-h">no la usás</small>' : ''}${sp}</li>`;
+const pips = sp ? `<span class="pips sk-pp" role="img" aria-label="Mejoras: ${sp.on ? `${sp.on} de ${sp.list.length} disponibles` : `ninguna todavía (la primera, en Nv ${sp.list[0].at})`}">${sp.list.map(o => `<i${o.on ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
+const name = `<span class="sk-n"><b>${esc(gname(nm))}</b>${gameLang() === 'en' && galt(nm) ? `<small lang="es">${esc(galt(nm))}</small>` : ''}${!use(s) && !stig ? '<span class="sk-h">no la usás</span>' : ''}</span>`;
+const inner = done
+? `<span class="ic sk-ic">${img(s.icon, 28)}</span>${name}${pips}<b class="sk-lv">${'<span class="sk-ck" aria-hidden="true">✓</span>'}${s.level}</b><span class="sr sk-ds">${esc(desc)}</span>`
+: `<span class="ic sk-ic">${img(s.icon, 44)}</span>${name}${pips}<b class="sk-lv">${s.level || '—'}${g ? `<span class="sk-to" aria-hidden="true">→ <b>${g}</b></span>` : ''}</b>
+<span class="sk-bar" role="img" aria-label="${esc(desc)}"><i style="--w:${(s.level / max * 100).toFixed(2)}%"></i>${g ? `<b class="sk-tl" style="--p:${(Math.min(g, max) / max).toFixed(4)}" aria-hidden="true">${g}</b>` : ''}</span>`;
+const list = sp ? `<ul>${sp.list.map(o => `<li${o.on ? '' : ' class="no"'}><span>${o.on ? '' : 'a '}Nv ${o.at}</span> <span>${esc(gname(o))}${o.cc ? ' <em class="sk-cc">control</em>' : ''}</span> <span>${o.free ? 'a gusto · ' : ''}${o.k}/${o.of}</span></li>`).join('')}</ul>${sp.few ? `<p class="sk-few">Poca muestra: ${sp.n} builds ${esc(KIND_ES[k])} de jugadores.</p>` : ''}` : '';
+return `<li class="sk${use(s) || stig ? '' : ' off'}${done ? ' done' : ''}${sp ? ' has-sp' : ''}" data-sk="${s.id}" data-parts="${stig ? s.level : [x.base, x.dae, x.gear, x.arc].join(',')}"${sub.has(s.id) ? ' data-g="sub"' : ''}>${sp ? `<details class="sk-sp"><summary class="sk-r">${inner}</summary>${list}</details>` : `<div class="sk-r">${inner}</div>`}</li>`;
 };
 const rk = s => { const g = goal.get(s.id); return !g ? 1 : s.level < g ? 0 : 2; }, ord = l => l.map((s, i) => [s, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(x => x[0]);
 const act = ord(sk.filter(s => s.category === 'Active')), pas = ord(sk.filter(s => s.category === 'Passive')), sti = ord(sk.filter(s => s.category === 'Dp' && s.level > 0).sort((a, b) => b.level - a.level));
-const off = act.filter(s => !use(s)), actHtml = act.filter(use).map(row).join('');   // antes del «Cómo leer»: cuenta spN
+const off = act.filter(s => !use(s)), main = [act.filter(use), pas, sti];
+const metN = l => l.filter(s => goal.get(s.id) && s.level >= goal.get(s.id)).length, gN = main.flat().filter(s => goal.get(s.id)).length, okN = metN(main.flat());
+const gp = (t, l, cls = '', extra = '') => { const a = l.filter(s => sub.has(s.id)).length, b = metN(l); return l.length ? `<div class="sk-gp"><h4 class="pj-sh3">${t}${extra}${a || b ? `<small>${[a && `${a} por subir`, b && `${b} en la meta`].filter(Boolean).join(' · ')}</small>` : ''}</h4><ul class="sk-l${cls}">${l.map(row).join('')}</ul></div>` : ''; };
+const groups = gp('Activas', main[0]) + gp('Pasivas', main[1]) + gp('Estigmas', main[2], ' sk-sti', gl('stig'));   // antes del «Cómo leer»: cuenta spN
 return `<section class="pj-sec sk-w" aria-labelledby="sk-h"><h3 id="sk-h" class="pj-h">Skills${gl('skills')} <small${top.cls && anyGoal ? ' class="cls"' : ''}>${anyGoal ? `tu nivel y hasta dónde la suben los mejores ${top.cls ? 'de tu clase (no hay muestra de tu build)' : 'de tu build'}` : 'tu nivel'}</small></h3>
-<div class="sk-top"><p class="sk-can">${sub.size ? `<button type="button" class="linkbtn" data-skf="sub" aria-pressed="false"><b>${sub.size}</b> por subir</button><button type="button" class="linkbtn sk-all" data-skx hidden>Ver todas</button>` : ''}</p><details class="sk-how"><summary>Cómo leer</summary>
-<ul class="sk-k"><li><i></i>Tu nivel</li>${anyGoal ? `<li class="s-tl"><i></i>El número: hasta dónde la suben los mejores ${top.cls ? 'de toda la clase (no hay muestra de tu build)' : 'de tu build'}</li><li class="s-ok"><i></i>Ya llegaste ✓</li>` : ''}</ul>
-${spN ? `<p class="pj-note">Mejoras recomendadas = las que más eligen ${spN} builds de la comunidad, de tu tipo de build o de todas si hay pocas; la ficha oficial no dice cuáles elegiste.</p>` : ''}</details></div>
-<div class="sk-gp"><h4 class="pj-h4">Activas</h4><ul class="sk-l">${actHtml}</ul></div>
-<div class="sk-gp"><h4 class="pj-h4">Pasivas</h4><ul class="sk-l">${pas.map(row).join('')}</ul></div>
-${sti.length ? `<div class="sk-gp"><h4 class="pj-h4">Estigmas${gl('stig')} <small>solo con Fragmentos de Estigma, tope ${STIG_CAP}</small></h4><ul class="sk-l sk-sti">${sti.map(row).join('')}</ul></div>` : ''}
-${off.length ? `<details class="sk-gp sk-off"><summary>${off.length} que no usás</summary><ul class="sk-l">${off.map(row).join('')}</ul></details>` : ''}</section>`;
+<div class="sk-top">${gN ? `<div class="sk-vd"><p class="pj-vd"><b>${okN}</b> de ${gN} en la meta</p><span class="meter" aria-hidden="true"><i style="--p:${(okN / gN).toFixed(3)}"></i></span></div>` : ''}
+<p class="sk-can">${sub.size ? `<button type="button" class="sk-flt" data-skf="sub" aria-pressed="false">Solo las ${sub.size} por subir</button><button type="button" class="linkbtn sk-all" data-skx hidden>Ver todas</button>` : ''}</p></div>
+${groups}
+${off.length ? `<details class="sk-gp sk-off fold"><summary>${off.length} que no usás</summary><ul class="sk-l">${off.map(row).join('')}</ul></details>` : ''}
+<details class="sk-how fold"><summary>Cómo leer</summary>
+<ul class="sk-k"><li><i></i>Tu nivel</li>${anyGoal ? `<li class="s-tl"><i></i>El número: hasta dónde la suben los mejores ${top.cls ? 'de toda la clase (no hay muestra de tu build)' : 'de tu build'}</li><li class="s-ok"><i></i>Ya llegaste ✓</li>` : ''}${spN ? '<li class="s-sp"><span class="pips" aria-hidden="true"><i class="on"></i><i></i></span>Mejoras recomendadas: llena, la que tu nivel ya habilita</li>' : ''}</ul>
+${spN ? `<p class="pj-note">Mejoras recomendadas = las que más eligen ${spN} builds de la comunidad, de tu tipo de build o de todas si hay pocas; la ficha oficial no dice cuáles elegiste.</p>` : ''}</details></section>`;
 }
 function skFilter(b) {
 const g = b && b.getAttribute('aria-pressed') !== 'true' ? b.dataset.skf : '', all = $('#pj-x .sk-all');
@@ -652,14 +691,17 @@ function recOf(b, parts = skillParts(cur.d, cur.x.items, cur.x.boards)) {
 const byName = new Map((cur.d.skills || []).map(s => [s.name, s]));
 const uses = n => { if (n.type !== 'SkillLevel') return true; const s = byName.get(String(n.effectList?.[0]?.desc || '').replace(/ \+\d+$/, '')); return !!s && useful(s, parts.get(String(s.id))); };
 const want = new Set((curated(cur)?.top?.[kindOf(cur)]?.daevanion?.[b.name]?.nodes || []).map(String));
-return { rec: n => n.type !== 'None' && !n.open && want.has(String(n.nodeId)) && uses(n) };
+return { want, rec: n => n.type !== 'None' && !n.open && want.has(String(n.nodeId)) && uses(n) };
 }
 function daeHtml() {
 const bd = cur.d.daevanion || [], parts = skillParts(cur.d, cur.x.items, cur.x.boards);
 const recN = b => { const R = recOf(b, parts), l = (cur.x.boards[b.id]?.nodeList || []).filter(n => n.type !== 'None' && !n.open), n = l.filter(R.rec).length; return n > 30 && n > l.length / 2 ? 0 : n; };
-return `<section class="pj-sec" aria-labelledby="dae-h"><h3 id="dae-h" class="pj-h">Daevanion${gl('dae')} <small>tocá un nodo para ver qué da</small></h3>
-<div class="dae-tabs" role="group" aria-label="Tableros">${bd.map((b, i) => { const n = recN(b); return `<button type="button" data-board="${i}" aria-pressed="${i === BOARD}"><b>${esc(gname(b))}</b><span class="bar" aria-hidden="true"><i style="--w:${Math.min(100, +b.percent || 0)}%"></i></span><small>${b.open} de ${b.total}</small>${n ? `<small><b class="dae-n" aria-hidden="true" title="${n} nodos que abren los top y vos no">${n}</b><span aria-hidden="true"> de los top</span><span class="sr">, ${n} nodos que abren los top y vos no</span></small>` : ''}</button>`; }).join('')}</div>
-<div class="dae-w"><div class="dae-g" id="dae-g"></div><aside class="dae-s" id="dae-s"></aside></div></section>`;
+const ring = p => `<span class="dae-rg${p ? '' : ' z'}" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" pathLength="100"/><circle class="on" cx="24" cy="24" r="21" pathLength="100" style="--p:${p}"/></svg><span>${p} %</span></span>`;
+return `<section class="pj-sec dae-x" aria-labelledby="dae-h"><h3 id="dae-h" class="pj-h">Daevanion${gl('dae')}</h3>
+<div class="dae-tabs" role="group" aria-label="Tableros">${bd.map((b, i) => { const n = recN(b), p = Math.round(Math.min(100, +b.percent || 0)); return `<button type="button" data-board="${i}" aria-pressed="${i === BOARD}"${p ? '' : ' class="z"'}>${ring(p)}<b>${esc(gname(b))}</b><small>${b.open} de ${b.total}</small><small class="dae-nl">${n ? `<b class="dae-n" aria-hidden="true" title="${n} nodos que abren los top y vos no">${n}</b><span class="sr">, ${n} nodos que abren los top y vos no</span>` : ''}</small></button>`; }).join('')}</div>
+<div class="dae-w"><div class="dae-bd"><div class="dae-g" id="dae-g"></div>
+<div class="dae-ft"><p class="dae-c" id="dae-c"></p><ul class="dae-k" aria-label="Cómo leer el tablero"><li>${icoGame('board_icon_legend_open', 14)}Skill activa +1</li><li>${icoGame('board_icon_rare_open', 14)}Skill pasiva o stat raro</li><li>${icoGame('board_icon_unique_open', 14)}Stat único</li><li><span class="dae-kc">${icoGame('board_icon_common', 14)}</span>Cerrado</li><li><span class="dae-kr"></span>De los top</li></ul></div></div>
+<aside class="dae-s" id="dae-s"></aside></div></section>`;
 }
 function paintBoard() {
 const b = cur.d.daevanion?.[BOARD], t = b && cur.x.boards[b.id], g = $('#dae-g');
@@ -668,26 +710,27 @@ if (!t) { g.innerHTML = '<p class="tip-err">No pude leer este tablero.</p>'; ret
 const nodes = (t.nodeList || []).filter(n => n.type !== 'None'), rows = nodes.map(n => n.row), cols = nodes.map(n => n.col);
 const r0 = Math.min(...rows) - 1, c0 = Math.min(...cols) - 1, R = Math.max(...rows) - r0, C = Math.max(...cols) - c0;
 const icons = new Map((cur.d.skills || []).map(s => [s.name, s.icon])), { rec: isRec } = recOf(b);
+const skIco = n => n.type === 'SkillLevel' && icons.get(String(n.effectList?.[0]?.desc || '').replace(/ \+\d+$/, ''));
 const cls = CLS_KEY[cur.d.profile.class] || 'chanter';
 g.style.setProperty('--c', C);
 g.style.setProperty('--r', R);
 g.innerHTML = nodes.map(n => {
-const eff = (n.effectList || []).map(x => x.desc).join(', '), sk = n.type === 'SkillLevel' && icons.get(String(n.effectList?.[0]?.desc || '').replace(/ \+\d+$/, ''));
+const eff = nodeTxt(cur, b.id, n), sk = skIco(n);
 const file = n.type === 'Start' ? `board_icon_start_${cls}` : `board_icon_${String(n.grade).toLowerCase()}${n.open ? '_open' : ''}`, rec = isRec(n);
-return `<button type="button" class="dn${n.open ? ' o' : ''}${rec ? ' rec' : ''}${n.type === 'SkillLevel' ? ' s' : ''}" data-node="${n.nodeId}" style="grid-area:${n.row - r0}/${n.col - c0};--bg:url(${IC}${file}.webp)" aria-label="${esc(eff || n.name)}${n.open ? ', abierto' : ', cerrado'}${rec ? ', lo abren los top' : ''}" title="${esc(eff || n.name)}">${sk ? img(sk, 24, 'dn-sk') : ''}</button>`;
+return `<button type="button" class="dn${n.open ? ' o' : ''}${rec ? ' rec' : ''}${n.type === 'SkillLevel' ? ' s' : ''}" data-node="${n.nodeId}" style="grid-area:${n.row - r0}/${n.col - c0};--bg:url(${IC}${file}.webp)" aria-label="${esc(eff)}${n.open ? ', abierto' : ', cerrado'}${rec ? ', lo abren los top' : ''}" title="${esc(eff)}">${sk ? img(sk, 24, 'dn-sk') : ''}</button>`;
 }).join('');
 const shut = nodes.filter(n => !n.open && n.type !== 'Start');
 const pts = l => l.reduce((s, n) => s + (NODE_COST[n.grade] || 0), 0);
 const cost = n => NODE_COST[n.grade] || 0, recL = shut.filter(isRec).sort((x, y) => (y.type === 'SkillLevel') - (x.type === 'SkillLevel') || cost(x) - cost(y)), recN = recL.length;
-const dsc = n => (n.effectList || []).map(x => x.desc).join(', ') || n.name, recG = [];
+const dsc = n => nodeTxt(cur, b.id, n), recG = [];
 for (const n of recL) { const g = recG.find(g => dsc(g[0]) === dsc(n) && cost(g[0]) === cost(n)); g ? g.push(n) : recG.push([n]); }
-const rb = ([n, ...o]) => `<li><button type="button" data-node="${n.nodeId}"><b>${esc(dsc(n))}</b><small title="Costo de cada nodo, sin contar el camino hasta él">${o.length ? `×${o.length + 1} · ` : ''}${cost(n)} punto${cost(n) === 1 ? '' : 's'}</small></button></li>`;
+const rb = ([n, ...o]) => { const c = cost(n), sk = skIco(n);
+return `<li><button type="button" data-node="${n.nodeId}"><span class="ic">${sk ? img(sk, 28) : icoGame(`board_icon_${String(n.grade).toLowerCase()}_open`, 28)}</span><b>${esc(dsc(n))}</b><small title="Costo de cada nodo, sin contar el camino hasta él">${o.length ? `<span aria-hidden="true">×${o.length + 1}</span>` : ''}<span class="pips" aria-hidden="true">${'<i class="on"></i>'.repeat(c)}</span><span class="sr">${o.length ? `×${o.length + 1} · ` : ''}${c} punto${c === 1 ? '' : 's'}</span></small></button></li>`; };
 const left = pts(shut);
-$('#dae-s').innerHTML = `<p class="dae-c">${!left ? 'Todo abierto' : left === 1 ? 'Falta <b>1</b> punto para abrir todo' : `Faltan <b>${left}</b> puntos para abrir todo`}</p>
-<div class="dae-node" id="dae-node" aria-live="polite"></div>
-${recN ? `<div class="dae-rec"><p><span class="dae-kr"></span>Lo abren los top ${esc(KIND_ES[kindOf(cur)])} y vos no</p><ul>${recG.slice(0, 6).map(rb).join('')}</ul></div>${recG.length > 6 ? `<details class="dae-recm"><summary>${recG.length - 6} más</summary><ul>${recG.slice(6).map(rb).join('')}</ul></details>` : ''}` : ''}
-<ul class="dae-k"><li>${icoGame('board_icon_legend_open', 22)}Skill activa (+1 nivel)</li><li>${icoGame('board_icon_rare_open', 22)}Skill pasiva o stat raro</li><li>${icoGame('board_icon_unique_open', 22)}Stat único</li><li>${icoGame('board_icon_common_open', 22)}Stat común</li><li><span class="dae-kc">${icoGame('board_icon_common', 22)}</span>Cerrado</li></ul>
-${t.openStatEffectList?.length ? `<details class="dae-sum"><summary>Lo que suma este tablero</summary><ul>${[...(t.openSkillEffectList || []), ...t.openStatEffectList].map(x => `<li>${esc(x.desc)}</li>`).join('')}</ul></details>` : ''}`;
+$('#dae-c').innerHTML = !left ? 'Todo abierto' : left === 1 ? 'Falta <b>1</b> punto para abrir todo' : `Faltan <b>${left}</b> puntos para abrir todo`;
+$('#dae-s').innerHTML = `<div class="dae-node" id="dae-node" aria-live="polite"></div>
+${recN ? `<div class="dae-rec"><h4 class="pj-sh3"><span class="dae-kr" aria-hidden="true"></span>Lo abren los top ${esc(KIND_ES[kindOf(cur)])} y vos no</h4><ul>${recG.slice(0, 6).map(rb).join('')}</ul></div>${recG.length > 6 ? `<details class="dae-recm fold"><summary>${recG.length - 6} más</summary><ul>${recG.slice(6).map(rb).join('')}</ul></details>` : ''}` : ''}
+${t.openStatEffectList?.length ? `<details class="dae-sum fold"><summary>Lo que suma este tablero</summary><ul>${[...(boardTxt(cur, b.id).openSkillEffectList || []), ...(boardTxt(cur, b.id).openStatEffectList || [])].map(x => `<li>${esc(x.desc)}</li>`).join('')}</ul></details>` : ''}`;
 const n0 = recL[0] || shut[0] || nodes[0];
 if (n0) showNode(n0.nodeId, false);
 }
@@ -696,7 +739,7 @@ const b = cur.d.daevanion[BOARD], n = cur.x.boards[b.id].nodeList.find(x => Stri
 if (!n || !box) return;
 for (const el of $$('.dn.sel')) el.classList.remove('sel');
 $(`.dn[data-node="${id}"]`)?.classList.add('sel');
-box.innerHTML = `<b>${esc((n.effectList || []).map(x => x.desc).join(', ') || n.name)}</b><small>${n.type === 'Start' ? 'Inicio del tablero' : `${n.open ? 'Abierto' : 'Cerrado'} · ${NODE_COST[n.grade] || 0} punto${NODE_COST[n.grade] === 1 ? '' : 's'} · ${GRADE[n.grade] || ''}`}</small>`;
+box.innerHTML = `<b>${esc(nodeTxt(cur, b.id, n))}</b><small>${n.type === 'Start' ? 'Inicio del tablero' : `${n.open ? 'Abierto' : 'Cerrado'} · ${NODE_COST[n.grade] || 0} punto${NODE_COST[n.grade] === 1 ? '' : 's'} · ${GRADE[n.grade] || ''}`}</small>`;
 if (!scroll) return;
 const r = box.getBoundingClientRect();
 if (matchMedia('(max-width:1100px)').matches && (r.top < 0 || r.bottom > innerHeight)) box.scrollIntoView({ block: 'nearest' });
@@ -721,16 +764,16 @@ const k = t.closest('[data-kind]').dataset.kind, m = store.get(BLD, {});
 m[ref.k.toLowerCase()] = k;
 store.set(BLD, Object.fromEntries(Object.entries(m).slice(-60)));
 paintBuild(); paintPanel();
-$(`#pj-bld [data-kind=${k}]`)?.focus();
+$$(`.pj-bld [data-kind=${k}]`).find(b => b.offsetParent)?.focus();
 announce(`Build ${KIND_ES[k]}`);
 } else if (t.closest('[data-tab]')) {
 const b = t.closest('[data-tab]');
-if (b.matches('.st-eq') && document.documentElement.classList.contains('mini')) return;   // en mini es solo el dato (no hay pestañas para volver)
+if (b.matches('.rt-a') && document.documentElement.classList.contains('mini')) return;   // en mini, «Cómo vas» es solo la frase (no hay pestañas para volver)
 TAB = b.dataset.tab; paintPanel();
 if (!b.closest('.pj-tabs')) { $(`.pj-tabs [data-tab=${TAB}]`)?.focus(); scrollTo({ top: $('.pj-tabs').getBoundingClientRect().top + scrollY - 70 }); }   // desde Pasos o Builds
 }
 else if (t.closest('[data-slot]')) showItem(t.closest('[data-slot]'));
-else if (t.closest('[data-board]')) { BOARD = +t.closest('[data-board]').dataset.board; paintPanel(); $(`[data-board="${BOARD}"]`)?.focus(); }
+else if (t.closest('[data-board]')) { const sl = $('.dae-tabs')?.scrollLeft || 0; BOARD = +t.closest('[data-board]').dataset.board; paintPanel(); const d = $('.dae-tabs'); if (d) d.scrollLeft = sl; $(`[data-board="${BOARD}"]`)?.focus({ preventScroll: true }); }   // los medallones se deslizan en el celu: quedan donde estaban
 else if (t.closest('[data-node]')) showNode(t.closest('[data-node]').dataset.node);
 });
 function toggleMine() {
@@ -761,7 +804,9 @@ const repaint = () => { const x = $('#pj-x'); if (TAB === 'builds' && x?._paint)
 setEst(ref, key, v, (TAB === 'builds' && $('#cu-kd [aria-pressed="true"]')?.dataset.ck) || kindOf(cur));
 repaint();
 savePaso();
-$(`[data-est="${CSS.escape(key)}"]`)?.focus();
+const f = $(`[data-est="${CSS.escape(key)}"]`);
+f?.closest('details.st-f')?.setAttribute('open', '');   // Pasos: el botón vive en el paso abierto
+f?.focus();
 toast(v === 'si' ? 'Listo: queda como tu elección.' : !key.startsWith('paso:') ? 'Listo: te sugerimos lo de los top.' : v ? 'Paso apagado: queda abajo, en «Pasos que apagaste».' : 'El paso volvió a la lista.',
 { ms: 6000, action: { label: 'Deshacer', run: () => { store.set(EST, before); if (cur) { repaint(); savePaso(); } } } });
 }
@@ -769,7 +814,9 @@ function pinStep(b) {
 const { ref } = cur, id = b.dataset.v, before = store.get(EST, {}), redo = () => { paintPanel(); savePaso(); };
 putEst(ref, estPin(estStored(ref), id, kindOf(cur)));
 redo();
-$(`[data-pin="${CSS.escape(b.dataset.pin)}"]`)?.focus();
+const f = $(`[data-pin="${CSS.escape(b.dataset.pin)}"]`);
+f?.closest('details.st-f')?.setAttribute('open', '');
+f?.focus();
 toast(id ? 'Listo: ese paso va primero.' : 'Listo: el paso volvió a su lugar.', { ms: 6000, action: { label: 'Deshacer', run: () => { store.set(EST, before); if (cur) redo(); } } });
 }
 function toggleFav() {
@@ -833,5 +880,5 @@ e.preventDefault(); e.stopImmediatePropagation(); document.documentElement.class
 }
 }, true);
 registerKey({ key: 'g', label: 'Favorito: la ficha abierta (en Personaje)', run: toggleFav });
-on('gamelang', () => { if (cur) { paintChar(); return; } if (last && parseSearch()) paintResults(); else if (!location.hash) paintHome(); });
+on('gamelang', l => { setLang(l); if (cur) loadEn(cur); if (cur) { paintChar(); return; } if (last && parseSearch()) paintResults(); else if (!location.hash) paintHome(); });
 route();   // sin autofoco: las teclas globales (1-5, /, M) tienen que andar al entrar; F lleva al buscador
