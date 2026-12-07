@@ -169,10 +169,6 @@ const main = new Set([...st, ...(top.stigAlt || []).filter(x => tieK != null && 
 if (main.size || top.size) for (const s of d.skills || []) if (s.category === 'Dp' && s.equipped && s.level >= 10 && !main.has(String(s.id))) out.add('stig:' + s.id);
 const G = top.gods || [];
 if (G.length) for (const sl of [1, 2]) for (const g of items[sl]?.godStoneStat || []) { const f = godFam(g.icon); if (f && !G.some(x => x.f === f)) out.add('gs:' + f); }
-ARC_C.forEach((c, i) => {
-const e = (d.equipment || []).find(x => x.slot === 41 + i), t = top.arc?.[c]?.[0]?.set?.[0], my = /PveSet/.test(e?.icon || '') ? 'V' : /DefenceSet/.test(e?.icon || '') ? 'M' : null;
-if (t && my && my !== t && (e.enchant || 0) >= 3) out.add('arc:' + c);
-});
 const g = pvpStones(items) && kindGuess(d, items);
 if (g && g.kind === 'pve' && g.sig.length) out.add('ms');
 return out;
