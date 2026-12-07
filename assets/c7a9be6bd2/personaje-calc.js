@@ -231,7 +231,8 @@ if (lv && lv < LEVEL_CAP) return { low: 1, path: { il, ways: [], roof: il }, ste
 gain: ['la historia da equipo y experiencia', 'cada nivel suma puntos de Daevanion'], cost: `Amplificar, encantar y compararte con los top sirve recién en nivel ${LEVEL_CAP}`, il: 0, dmg: 0, sure: 'seguro' }] };
 const TI = kind === 'pvp' ? Object.fromEntries(Object.entries(top.items || {}).filter(([s]) => +s !== 22)) : top.items || {};
 const has = (e, i) => !!e && [i.id, ...(i.ids || [])].map(String).includes(String(e.id)), isTop = (e, L) => L.some(i => i.share >= 0.25 && has(e, i));
-const repl = e => !!TI[e.slot] && !isTop(e, TI[e.slot]);
+const morph = e => (e.slot === 17 || e.slot === 22) && !!e.name && !!TI[e.slot]?.some(i => i.name === e.name);
+const repl = e => !!TI[e.slot] && !isTop(e, TI[e.slot]) && !morph(e);
 const myT = new Set(eq.flatMap(x => tails(String(x.name || '')))), topT = {};
 for (const L of new Set(Object.values(TI))) if (!(L[1]?.share === L[0].share)) for (const t of new Set(tails(L[0].name))) topT[t] = (topT[t] || 0) + 1;
 const pick = L => {
@@ -270,20 +271,50 @@ const e15A = eq.filter(e => GEAR.includes(e.slot) && mxE(e) > 10 && en(e) < mxE(
 const e15Il = e15.reduce((s, e) => s + mxE(e) - Math.max(10, en(e)), 0), e15To = new Set(e15.map(mxE));
 if (e15.length) cand.push({ id: 'enc15', icon: e15[0].icon, title: `Llevá ${encN(e15)} ${e15To.size === 1 ? `a +${[...e15To][0]}` : 'a su tope'}`, gain: [`+${e15Il} de nivel de objeto`, ...(repN ? [`sin ${repN > 1 ? `las ${repN} piezas` : 'la pieza'} que vas a cambiar`] : [])],
 cost: 'Puede fallar: ~12 M de kinah y ~130 mil piedras por pieza de 86, en promedio', detail: encD(e15, e => Math.max(10, en(e)), mxE), il: e15Il, dmg: 0.1 / Math.max(1, e15Il), sure: 'estimado' });
-const ex = eq.filter(e => XTRA.includes(e.slot) && en(e) < mxE(e)), exIl = ex.reduce((s, e) => s + mxE(e) - en(e), 0), fierce = e => e.slot === 22 && FIERCE.has(String(e.id));
+const AUP = ['Rare', 'Legend', 'Unique'], AUV = { Rare: [13, 232000, 9280], Legend: [36, 1579000, 63060], Unique: [65, 5026000, 200980] }, GR_M = { Rare: 'Raro', Legend: 'Épico', Epic: 'Épico' };
+const aT = e => AUP.slice(AUP.indexOf(items[e.slot].grade === 'Epic' ? 'Legend' : items[e.slot].grade));
+const accG = eq.filter(e => (e.slot === 17 || e.slot === 22) && GR_M[items[e.slot]?.grade] && TI[e.slot] && (morph(e) || isTop(e, TI[e.slot])));
+if (accG.length) {
+const aIl = accG.reduce((t, e) => t + 75 - (items[e.slot].level ?? AUV[aT(e)[0]][0]) - en(e), 0), sum = j => accG.reduce((t, e) => t + aT(e).reduce((s, g) => s + AUV[g][j], 0), 0);
+const where = [...(accG.some(e => e.slot === 17) ? ['cinturón: fortalezas de tu región'] : []), ...(accG.some(e => e.slot === 22) ? ['amuleto: resonancia del Monolito'] : [])];
+cand.push({ id: 'acc-grade', icon: accG[0].icon, title: `Subí ${list(accG.map(e => 'el ' + LBL[e.slot]))} a Único${accG.length > 1 ? 's' : ''}`,
+gain: [`+${aIl} de nivel de objeto en Único +10`, accG.map(e => `${nm(items[e.slot]) || LBL[e.slot]} ${GR_M[items[e.slot].grade]} +${en(e)}`).join(' · ')],
+cost: `No falla: cada grado a +10 y Conversión al siguiente (vuelve a +0). De +0 de tu grado a Único +10, ~${fmt(sum(1) / 1e6)} M de kinah, ~${Math.round(sum(2) / 1000)} mil piedras de encantamiento y 10 pergaminos por grado (${where.join('; ')})`,
+il: aIl, dmg: 0.1, sure: 'estimado' });
+}
+const ex = eq.filter(e => XTRA.includes(e.slot) && en(e) < mxE(e) && !accG.includes(e)), exIl = ex.reduce((s, e) => s + mxE(e) - en(e), 0), fierce = e => e.slot === 22 && FIERCE.has(String(e.id));
 if (ex.length) {
 const rn = ex.filter(e => e.slot >= 23), sc = ex.filter(e => e.slot < 23 && !fierce(e));
 const why = [...(rn.length ? [rn.length > 1 ? 'las runas bajan un nivel si fallan' : 'la runa baja un nivel si falla'] : []), ...(sc.length ? [`${names(sc.map(e => e.slot))}: un pergamino por intento`] : []), ...(ex.some(fierce) ? ['amuleto feroz: pergaminos de la tienda del Abismo (10 mil a 150 mil PA cada uno)'] : [])];
 cand.push({ id: 'enc-x', icon: ex[0].icon, title: `Encantá ${names(ex.map(e => e.slot))}`, gain: [`+${exIl} de nivel de objeto`], cost: why.join(' · ').replace(/^./, c => c.toUpperCase()),
 detail: encD(ex, en, mxE), il: exIl, dmg: 0.05, sure: 'estimado' });
 }
-const arc = eq.filter(e => isArcana(e.slot) && items[e.slot]?.maxEnchantLevel > (e.enchant || 0));
-const arcIl = arc.reduce((s, e) => s + items[e.slot].maxEnchantLevel - (e.enchant || 0), 0), arcLow = arc.every(e => ['Common', 'Rare'].includes(items[e.slot].grade));
+const arc = eq.filter(e => isArcana(e.slot) && items[e.slot]?.grade === 'Unique' && items[e.slot]?.maxEnchantLevel > (e.enchant || 0));
+const arcIl = arc.reduce((s, e) => s + items[e.slot].maxEnchantLevel - (e.enchant || 0), 0);
 if (arc.length) cand.push({ id: 'arc', icon: arc[0].icon, title: `Subí ${arc.length > 1 ? `tus ${arc.length} Arcanas` : 'la Arcana'} a +${items[arc[0].slot].maxEnchantLevel}`, gain: [`+${arcIl} de nivel de objeto`, `hasta +${pl(arcIl, 'nivel', 'niveles')} de skill`],
-cost: arcLow ? 'Arcanas de entrenamiento, sin fallo: en Comunes y Raras, poca experiencia' : 'Arcanas de entrenamiento, sin fallo: una Única de +0 a +5 son ~93.000 de experiencia', il: arcIl, dmg: 0.1, sure: 'estimado', ...(arcLow ? { cheap: 1 } : {}) });
+cost: 'Arcanas de entrenamiento, sin fallo: una Única de +0 a +5 son ~93.000 de experiencia', il: arcIl, dmg: 0.1, sure: 'estimado' });
+const ARC_N = [['Cáliz', 'Chalice'], ['Pergamino', 'Parchment'], ['Brújula', 'Compass'], ['Campana', 'Bell'], ['Espejo', 'Mirror']], SET_N = { V: ['vitalidad', 'Vigor'], M: ['magia', 'Magic'] };
+const anyArc = eq.some(e => isArcana(e.slot)), aUp = ARC_C.map((c, i) => {
+const e = by.get(41 + i), it = e && items[e.slot];
+if (e ? !it?.level || it.grade === 'Unique' : !anyArc) return null;
+const my = /PveSet/.test(e?.icon || '') ? 'V' : /DefenceSet/.test(e?.icon || '') ? 'M' : null, s = mine.has('arc:' + c) ? my : top.arc?.[c]?.[0]?.set?.[0] || my;
+return { i, e, it, n: 80 - (e ? it.level + en(e) : 0), to: nm(SET_N[s] ? { name: `${ARC_N[i][0]} de ${SET_N[s][0]}`, nameEn: `${ARC_N[i][1]} of ${SET_N[s][1]}` } : { name: ARC_N[i][0], nameEn: ARC_N[i][1] }) };
+}).filter(Boolean).sort((a, b) => b.n - a.n);
+if (aUp.length) {
+const aIl = aUp.reduce((t, x) => t + x.n, 0), fst = aUp.slice(0, Math.min(3, aUp.length - 1)), lowT = il < GATES.find(g => g.name === 'Trascendencia 1').il;
+cand.push({ id: 'arc-grade', icon: aUp.find(x => x.e)?.e.icon || null, title: `Conseguí ${aUp.length > 1 ? `${aUp.length} Arcanas Únicas` : 'una Arcana Única'}`,
+gain: [`+${aIl} de nivel de objeto`, ...(fst.length ? [`empezá por ${list(fst.map(x => x.to))}`] : []), ...(lowT ? ['las Únicas salen desde la 3.ª etapa de Trascendencia (~1.600 de nivel de objeto)'] : [])],
+cost: 'Mazmorras de Trascendencia (Única desde la 3.ª etapa) o Transmutación con Cristales misteriosos (de extraer cartas que sobran; una guía: 2 M de kinah y 5 cristales la Única)',
+detail: aUp.map(x => `${x.e ? `${nm(x.it)} ${GR_F[x.it.grade] || x.it.grade} +${en(x.e)}` : `${nm({ name: ARC_N[x.i][0], nameEn: ARC_N[x.i][1] })} vacía`} → ${x.to} Única (+${x.n})`).join(' · '),
+il: aIl, dmg: 0.1, sure: 'estimado', ...(lowT ? { adj: -20 } : {}) });
+}
 const msE = eq.map(e => [e, (items[e.slot]?.magicStoneSlotCount || 0) - (items[e.slot]?.magicStoneStat || []).length]).filter(x => x[1] > 0), msF = msE.reduce((t, x) => t + x[1], 0);
 if (msF) cand.push({ id: 'ms-fill', icon: msE[0][0].icon, title: `Llená ${msF > 1 ? `${msF} ranuras` : 'una ranura'} de piedras de maná`, gain: [`+${msF} de nivel de objeto`, encN(msE.map(x => x[0])).replace(/^./, c => c.toUpperCase()), 'el doble si la línea sale rara'],
 cost: 'Piedras de maná Menores: se comercian (drop en Verteron y Altgard)', ...(msE.some(x => repl(x[0])) ? { detail: 'En lo que vas a cambiar, solo Menores: la Transferencia borra las piedras de maná' } : {}), il: msF, dmg: 0.3, sure: 'seguro', cheap: 1 });
+const msC = kind === 'pvp' && pvpStones(items) < 8 ? [] : eq.filter(e => !repl(e)).map(e => [e, (items[e.slot]?.magicStoneStat || []).filter(m => m.grade === 'Common' && !pvpId(m.id)).length]).filter(x => x[1]);
+const msCN = msC.reduce((t, x) => t + x[1], 0), msRich = msC.some(([e]) => items[e.slot].magicStoneStat.some(m => m.grade === 'Legend' || m.grade === 'Unique'));
+if (msCN) cand.push({ id: 'ms-up', icon: msC[0][0].icon, title: `Cambiá ${msCN > 1 ? `${msCN} líneas comunes` : 'una línea común'} de piedras de maná`, gain: [`+${msCN} de nivel de objeto si salen raras`, encN(msC.map(x => x[0])).replace(/^./, c => c.toUpperCase())],
+cost: 'Re-grabar con Menores (30 % de que salga Rara) o Intermedias (35 % Rara, 15 % Épica). Marcá solo las comunes: el juego dice que cambian solo las marcadas; otras guías, que se tiran todas', il: msCN, dmg: 0.1, sure: 'estimado', ...(msRich ? {} : { cheap: 1 }) });
 const hands = [1, 2].map(s => ({ s, e: by.get(s), it: items[s] })).filter(x => x.e && x.it?.godStoneSlotCount);
 const gEmpty = hands.filter(x => x.it.godStoneSlotCount > (x.it.godStoneStat || []).length), myF = hands.flatMap(x => (x.it.godStoneStat || []).map(g => godFam(g.icon)).filter(Boolean));
 if (gEmpty.length || myF.length > new Set(myF).size) {
@@ -375,7 +406,7 @@ const roof = il + ways.reduce((s, x) => s + x[1], 0);
 const swapG = [], swapCs = new Set(), swapN = eq.filter(repl).length;
 for (const e of eq) {
 const L = TI[e.slot], cs = CSLOT[e.slot];
-if (!L || swapCs.has(cs) || isTop(e, L)) continue;
+if (!L || swapCs.has(cs) || isTop(e, L) || morph(e)) continue;
 const twin = eq.find(x => x !== e && CSLOT[x.slot] === cs);
 const it = pick(L), same = !!e.name && e.name === it.name;
 swapCs.add(cs); swapG.push({ e, it: has(twin, it) ? { ...it, name: 'un segundo ' + it.name, nameEn: 'un segundo ' + nm(it) } : same ? { ...it, name: it.name + ' de otro grado', nameEn: nm(it) + ' (other grade)' } : it });
@@ -405,8 +436,8 @@ if (azN.length) cand.push({ id: 'pvp-az', icon: null, board: 1, title: azN.lengt
 gain: ['amplificación y tolerancia a daño PvP', `${pl(azP, 'punto', 'puntos')} de Daevanion`], cost: `${pl(azP, 'cristal', 'cristales')} de Azphel (10.000 PA cada uno en la tienda del Abismo, o el Monolito)`, il: azP, dmg: 0.2, sure: 'seguro' });
 }
 const P = kind === 'support'
-? { dae: 100, 'ms-fill': 95, pts: 90, cambio: 89, gs: top.cls ? 60 : 88, enc10: 87, 'gs-up': 35, ms: 86, stig: 85, arc: 80, 'stig-swap': 75, enc15: 45, 'enc-x': 30, 'amp-acc': 60, 'amp-arma': 55, ariel: 40, 'amp-brac': 25, 'amp-arm': 20 }
-: { 'pvp-amu': 96, 'pvp-ms': 89, 'pvp-az': 84, 'ms-fill': 97, cambio: 95, enc10: 93, gs: 92, 'gs-up': 35, ms: 90, 'amp-arma': 76, stig: 85, dae: 80, 'stig-swap': 75, arc: 70, enc15: 45, pts: 44, ariel: 40, 'amp-acc': 30, 'enc-x': 25, 'amp-brac': kind === 'pvp' ? 45 : 30, 'amp-arm': kind === 'pvp' ? 35 : 10 };
+? { dae: 100, 'ms-fill': 95, pts: 90, cambio: 89, gs: top.cls ? 60 : 88, enc10: 87, 'gs-up': 35, ms: 86, stig: 85, 'acc-grade': 84, 'arc-grade': 82, arc: 80, 'ms-up': 65, 'stig-swap': 75, enc15: 45, 'enc-x': 30, 'amp-acc': 60, 'amp-arma': 55, ariel: 40, 'amp-brac': 25, 'amp-arm': 20 }
+: { 'pvp-amu': 96, 'pvp-ms': 89, 'pvp-az': 84, 'ms-fill': 97, cambio: 95, enc10: 93, gs: 92, 'gs-up': 35, ms: 90, 'arc-grade': 87, 'acc-grade': 86, 'amp-arma': 76, stig: 85, 'ms-up': 65, dae: 80, 'stig-swap': 75, arc: 70, enc15: 45, pts: 44, ariel: 40, 'amp-acc': 30, 'enc-x': 25, 'amp-brac': kind === 'pvp' ? 45 : 30, 'amp-arm': kind === 'pvp' ? 35 : 10 };
 const score = c => P[c.id] + (c.adj || 0) + (c.id.startsWith('amp') ? c.dmg * 100 : 0) - (c.id === 'dae' && !c.T ? 40 : 0) - (c.past ? 70 : 0);
 const ord = cand.filter(c => c.id !== 'gear').sort((x, y) => score(y) - score(x)), gear = cand.find(c => c.id === 'gear');
 return { steps: gear ? [...ord, gear] : ord, path: { il, ways, roof } };

@@ -56,7 +56,7 @@ stig: ['Estigmas', 'Skills especiales que van en 5 espacios aparte (el quinto se
 ariel: ['Ariel', 'El quinto tablero de Daevanion: da daño contra jefes. Sus nodos se abren con Fragmentos de Ariel de Expedición difícil (100 fragmentos = 1 cristal, hasta 30 por personaje).'],
 lineas: ['Líneas', 'Los stats extra de cada pieza, que salen al azar. Los mejores buscan ciertas líneas en cada pieza. En Equipo, tocá una pieza para ver qué tan alto te salió cada una.'],
 };
-const STEP_GL = { 'amp-arma': 'amp', 'amp-acc': 'amp', 'amp-arm': 'amp', 'amp-brac': 'amp', enc10: 'enc', enc15: 'enc', 'enc-x': 'enc', 'ms-fill': 'ms', cambio: 'il', arc: 'arc', dae: 'dae', pts: 'pts', ariel: 'ariel', gear: 'il', gs: 'gs', 'gs-up': 'gs', ms: 'ms' };
+const STEP_GL = { 'amp-arma': 'amp', 'amp-acc': 'amp', 'amp-arm': 'amp', 'amp-brac': 'amp', enc10: 'enc', enc15: 'enc', 'enc-x': 'enc', 'ms-fill': 'ms', cambio: 'il', arc: 'arc', 'arc-grade': 'arc', 'acc-grade': 'enc', 'ms-up': 'ms', dae: 'dae', pts: 'pts', ariel: 'ariel', gear: 'il', gs: 'gs', 'gs-up': 'gs', ms: 'ms' };
 const gl = k => GL[k] ? `<button type="button" class="gl" data-que="${k}" aria-label="¿Qué es ${esc(GL[k][0].toLowerCase())}?" aria-expanded="false" aria-controls="pj-gl"></button>` : '';
 const glTip = Object.assign(document.createElement('div'), { id: 'pj-gl', className: 'pj-gl' });
 glTip.setAttribute('popover', 'auto');
