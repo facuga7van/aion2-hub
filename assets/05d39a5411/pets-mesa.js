@@ -223,12 +223,12 @@ region();
 return { destroy() { dead = true; m?.destroy(); } };
 }
 /* ---------- Mapa de farmeo: una región por pestaña, un pin por pet (su zona más densa); tocar un pin dice pet, mob y nivel ---------- */
-export function plan(mapEl, listEl, { BY, owned, isMax, mode, saveData, ver, tabs, tabsHtml, cap, regions, pn, gn, start, onRegion, ex, onlyIn, solo }) {
-let data = null, m = null, sel = null, rid = start, dead = false, only = solo.get();
+export function plan(mapEl, listEl, { BY, owned, isMax, mode, saveData, ver, tabs, tabsHtml, cap, regions, pn, gn, start, onRegion, ex, onlyIn, solo, q, find }) {
+let data = null, m = null, sel = null, rid = start, dead = false, only = solo.get(), hits = find(q.value);
 let filt = [...ver.children].find(b => b.getAttribute('aria-pressed') === 'true')?.dataset.v || 'faltan';
 const files = {}, R = () => regions.find(r => r.id === rid), full = () => esc(gn(R(), 'full'));
 const want0 = id => filt === 'todas' || (filt === 'faltan' ? !owned.has(id) : owned.has(id) && !isMax(id));
-const want = id => want0(id) && (!only || onlyIn(id, rid));
+const want = id => hits ? hits.has(id) : want0(id) && (!only || onlyIn(id, rid));
 const SUB = { boss: ' (jefe de campo)', elite: ' (élite)' };
 const entryTxt = (e, n) => `<b>${esc(pn(BY.get(e.petId)))}</b>: ${esc(gn(e, 'mob'))}${SUB[e.sub] || ''} · nv ${e.lvl}` +
 (n ? ` · <b>×${n}</b> en esta zona` : '') + ` · ${apar(e.spawns)} en ${full()}. <a href="#pet-${e.petId}">Ver la ficha</a>`;
@@ -244,7 +244,11 @@ const ids0 = new Set(data.entries.filter(e => want0(e.petId)).map(e => e.petId))
 ex.querySelector('span').innerHTML = `Solo de este mapa <b>${nEx}</b>`;
 ex.setAttribute('aria-label', `Solo de este mapa: ${nEx} de ${ids0.size}`);
 if (sel && !es.some(e => e.petId === sel)) { sel = null; cap.textContent = ''; }
-if (!es.length && only && ids0.size) {
+if (!es.length && hits) {
+const where = regions.filter(r => r.id !== rid && [...hits].some(id => BY.get(id).routes.some(x => x.regionId === r.id)));
+listEl.innerHTML = `<div class="gr-empty">${!hits.size ? '<b>No encontré esa pet.</b>Probá con el nombre en el otro idioma.'
+: `<b>No sale en ${name}.</b>${where.length ? `Buscala en ${where.map(r => `<button type="button" class="linkbtn" data-reg="${r.id}">${esc(gn(r, 'full'))}</button>`).join(', ')}.` : 'Ningún monstruo de los mapas la suelta: mirá su ficha en el Álbum.'}`}</div>`;
+} else if (!es.length && only && ids0.size) {
 listEl.innerHTML = `<div class="gr-empty"><b>Ninguna sale solo en ${name}.</b>Las ${ids0.size} que mirás también salen en otro lado: farmealas donde te quede más cómodo. Sacá "Solo de este mapa" para verlas.</div>`;
 } else if (!es.length) {
 listEl.innerHTML = filt === 'faltan' ? `<div class="gr-empty"><b>Ya tenés todas las de ${name}.</b>Tocá "Subir a 3" para ver dónde farmear almas, o elegí otro mapa.</div>`
@@ -316,7 +320,16 @@ cap.innerHTML = entryTxt(e, +el.dataset.n);
 render();
 }).catch(() => { if (!dead && asked === rid) { delete files[rid]; mapEl.innerHTML = '<p class="gr-empty">No pude cargar el mapa.</p>'; } });
 }
-const onList = e => { const b = e.target.closest('.gr-row'); if (b) select(b.dataset.pet); };
+const onList = e => {
+const r = e.target.closest('[data-reg]'); if (r) { rid = r.dataset.reg; load(); return; }   // "Buscala en <región>"
+const b = e.target.closest('.gr-row'); if (b) select(b.dataset.pet);
+};
+const onQ = () => {
+hits = find(q.value);
+const ids = new Set(hits && data ? data.entries.filter(e => hits.has(e.petId)).map(e => e.petId) : []);
+if (ids.size === 1 && !ids.has(sel)) select([...ids][0]); else render();
+};
+const onQKey = e => { if (e.key === 'Enter') { e.preventDefault(); listEl.querySelector('.gr-row')?.focus(); } };
 const onVer = e => {
 const b = e.target.closest('button'); if (!b) return;
 filt = b.dataset.v; for (const x of ver.children) x.setAttribute('aria-pressed', x === b);
@@ -324,10 +337,10 @@ render();
 };
 const onTab = e => { const b = e.target.closest('[data-reg]'); if (b && b.dataset.reg !== rid) { rid = b.dataset.reg; load(); } };
 const onEx = () => { only = !only; solo.set(only); render(); };
-listEl.addEventListener('click', onList); ver.addEventListener('click', onVer); tabs.addEventListener('click', onTab); ex.addEventListener('click', onEx);
+listEl.addEventListener('click', onList); ver.addEventListener('click', onVer); tabs.addEventListener('click', onTab); ex.addEventListener('click', onEx); q.addEventListener('input', onQ); q.addEventListener('keydown', onQKey);
 load();
 return {
 refresh: render,
-destroy() { dead = true; m?.destroy(); tabs.innerHTML = ''; listEl.removeEventListener('click', onList); ver.removeEventListener('click', onVer); tabs.removeEventListener('click', onTab); ex.removeEventListener('click', onEx); },
+destroy() { dead = true; m?.destroy(); tabs.innerHTML = ''; listEl.removeEventListener('click', onList); ver.removeEventListener('click', onVer); tabs.removeEventListener('click', onTab); ex.removeEventListener('click', onEx); q.removeEventListener('input', onQ); q.removeEventListener('keydown', onQKey); },
 };
 }

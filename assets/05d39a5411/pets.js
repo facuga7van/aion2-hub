@@ -279,7 +279,7 @@ filUI();
 $('#limpiar').addEventListener('click', () => {
 Object.assign(F, { ver: '', genus: '', reg: '', esq: false }); setQ(''); qIn.value = ''; selG.value = ''; selR.value = ''; apply();
 });
-registerKey({ key: 'f', label: 'Pets: buscar en el álbum (en la Tienda, en la tienda)', run: () => { const b = H.dataset.ptab === 'tienda' ? tq : (go('#album'), qIn); b.focus(); b.select(); } });
+registerKey({ key: 'f', label: 'Pets: buscar en el álbum (en la Tienda y el Mapa, ahí)', run: () => { const b = H.dataset.ptab === 'tienda' ? tq : H.dataset.ptab === 'mapa' ? $('#grQ') : (go('#album'), qIn); b.focus(); b.select(); } });
 /* ---------- tilt holográfico (solo puntero fino) ---------- */
 if (mq('(hover:hover) and (pointer:fine)') && !RM) {
 let tc = null, raf = 0, ev;
@@ -538,6 +538,8 @@ const TD = [
 ];
 const LAST = [D.meta.dataDate, ...ALL.map(p => p.createdAt)].filter(Boolean).sort().at(-1);   // lo más nuevo que conocen los datos
 const tdOf = p => p.genusKey === 'special' ? 'esp' : !inF(p) ? 'mapa' : p.cat === 'cofre' ? 'si' : /^(worldboss|dboss|dungeon)$/.test(p.cat) ? 'jefe' : 'grieta';
+const byName = (t, fz) => p => t.every(w => p.nm.includes(w) || (fz && w.length > 3 && p.nm.split(' ').some(x => osa(w, x) < 2 || osa(w, x.slice(0, w.length)) < 2)));
+const findPets = raw => { const t = norm(raw.trim()).split(/\s+/).filter(Boolean); if (!t.length) return null; let r = ALL.filter(byName(t, false)); if (!r.length) r = ALL.filter(byName(t, true)); return new Set(r.map(p => p.id)); };
 const tq = $('#tq'), tdL = $('#tdL');
 let TN = null;   // id -> <a> de la pet: se arman una vez y se mueven entre grupos (no se re-piden los retratos)
 function shop() {
@@ -551,9 +553,8 @@ tdL.innerHTML = TD.map(g => g.fold ? `<details class="td-s" data-td="${g.k}"><su
 '<p class="td-none" id="tdNone" hidden></p>';
 }
 const t = norm(tq.value.trim()).split(/\s+/).filter(Boolean);
-const by = fz => p => t.every(w => p.nm.includes(w) || (fz && w.length > 3 && p.nm.split(' ').some(x => osa(w, x) < 2 || osa(w, x.slice(0, w.length)) < 2)));
-let pick = t.length ? ALL.filter(by(false)) : ALL.filter(p => !isMax(p.id) && !TD.find(g => g.k === tdOf(p)).q);
-if (t.length && !pick.length) pick = ALL.filter(by(true));
+let pick = t.length ? ALL.filter(byName(t, false)) : ALL.filter(p => !isMax(p.id) && !TD.find(g => g.k === tdOf(p)).q);
+if (t.length && !pick.length) pick = ALL.filter(byName(t, true));
 const coll = new Intl.Collator('es', { sensitivity: 'base' });
 for (const g of TD) {
 const s = $(`[data-td="${g.k}"]`, tdL), l = pick.filter(p => tdOf(p) === g.k).sort((a, b) => coll.compare(PN(a), PN(b)));
@@ -715,7 +716,7 @@ function mountPlan() {
 plan?.destroy(); plan = null;
 const f = D.fac[FAC];
 mesa().then(m => {
-plan = m.plan($('#grMap'), $('#grList'), { BY, owned, isMax, mode, saveData, ver: $('#grVer'), tabs: $('#grReg'), tabsHtml: regTabs, cap: $('#grCap'), fac: FAC, ex: $('#grEx'), onlyIn, solo,
+plan = m.plan($('#grMap'), $('#grList'), { BY, owned, isMax, mode, saveData, ver: $('#grVer'), tabs: $('#grReg'), tabsHtml: regTabs, cap: $('#grCap'), fac: FAC, ex: $('#grEx'), onlyIn, solo, q: $('#grQ'), find: findPets,
 regions: D.regions, pn: PN, gn: gname, start: planStart(),
 onRegion: rid => { $('#grNote').hidden = rid !== f.rift; } });
 }).catch(() => { $('#grMap').innerHTML = '<p class="gr-empty">No pude cargar el mapa.</p>'; });
