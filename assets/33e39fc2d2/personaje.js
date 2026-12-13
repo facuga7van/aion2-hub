@@ -48,7 +48,7 @@ amp: ['Amplificación', 'Una mejora extra de cada pieza, de +1 a +5, con piedras
 arc: ['Arcanas', 'Cinco cartas (Cáliz, Pergamino, Brújula, Campana y Espejo) que suben niveles de tus skills. Se encantan hasta +5 y cada nivel suma +1 a una de sus skills.'],
 dae: ['Daevanion', 'Tableros de nodos que abrís con cristales de Daevanion: salen de subir de nivel y de las mazmorras selladas. Cada nodo da stats o +1 a una skill. Los 4 primeros son los tableros base.'],
 spec: ['Especialización', 'Cada skill activa tiene 5 mejoras para elegir en la ventana de skills: 3 se abren en el nivel 8, una en el 12 y otra en el 16. Elegís 1 en el nivel 8, 2 en el 12 y 3 en el 20. Es el salto más grande que da subir una skill.'],
-pts: ['Puntos de skill', 'Cada skill sube hasta 10 con puntos de skill. La ficha oficial no muestra cuántos te quedan sin usar.'],
+pts: ['Puntos de skill', 'Cada skill sube hasta 10 con puntos de skill. El juego da 383 en total (subir de nivel, misiones regionales y mazmorras selladas): alcanzan para unas 18 skills en 10. Los que te quedan salen de restar lo que ya pusiste.'],
 skills: ['Nivel de skill', 'Se arma con puntos (hasta 10), nodos de Daevanion (hasta +4) y líneas de skill del equipo y de las Arcanas. 14 es el tope normal; de ahí para arriba, solo con líneas.'],
 gs: ['Piedra sagrada', 'Va una en el arma y otra en la secundaria. Al atacar tiene chance de aplicar su efecto (sellado, parálisis, daño extra). Dos con el mismo efecto aplican uno solo.'],
 ms: ['Piedras de maná', 'Van en las ranuras de cada pieza y suman un stat (Ataque, Crítico…). Las PvP solo suman contra jugadores. Se cambian por otras sin perder la pieza.'],

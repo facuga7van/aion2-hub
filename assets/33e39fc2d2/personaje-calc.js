@@ -56,6 +56,7 @@ const inBar = s => !!s?.acquired && (s.category === 'Passive' || !!s.equipped ||
 export const useful = (s, x) => inBar(s) && (s.category === 'Passive' ? s.level : x?.base ?? s.level) > 1;
 export const BASE_CAP = 10, DAE_CAP = 4, STIG_CAP = 20;
 export const FRAG_NOW = 343;
+export const PTS_CUM = [0, 0, 1, 2, 3, 5, 7, 9, 13, 17, 21], PTS_NOW = 383;
 export const SPEC = { Active: [8, 12, 16], Dp: [5, 10, 15, 20] };
 export const SPEC_PICK = [8, 12, 20], SPEC_MIN = 10, SPEC_FEW = 3, SPEC_FREE = 0.5;
 const CC_RE = /\b(stun|seal|silenc\w*|root|knock\s?(?:down|back)|airborne|fear|sleep|paraly\w*|snare|slow|immobil\w*|stagger|petrif\w*|blind)\b/i;
@@ -365,9 +366,17 @@ if (!top.size) return useful(s, x) ? BASE_CAP : 0;
 const t = top.get(String(s.id));
 return t == null ? 0 : Math.max(1, Math.min(BASE_CAP, Math.round(t - Math.max(x?.dae || 0, x?.daeMax || 0) - (x?.gear || 0) - (x?.arc || 0))));
 };
-const low = kind === 'support' && top.cls ? [] : (d.skills || []).filter(s => s.category !== 'Dp' && inBar(s) && (parts.get(String(s.id))?.base ?? BASE_CAP) < goal(s)).map(s => ({ s, n: goal(s) - parts.get(String(s.id)).base }));
+const baseOf = s => Math.min(BASE_CAP, parts.get(String(s.id))?.base ?? BASE_CAP);
+let spL = PTS_NOW - (d.skills || []).filter(s => s.category !== 'Dp' && s.level > 0).reduce((t, s) => t + PTS_CUM[baseOf(s)], 0);
+const spF = Math.max(0, spL), low = [];
+if (!(kind === 'support' && top.cls)) for (const s of (d.skills || []).filter(s => s.category !== 'Dp' && inBar(s) && baseOf(s) < goal(s))) {
+const b = baseOf(s); let n = 0;
+while (b + n < goal(s) && PTS_CUM[b + n + 1] - PTS_CUM[b] <= spL) n++;
+if (n) { low.push({ s, n }); spL -= PTS_CUM[b + n] - PTS_CUM[b]; }
+}
 if (low.length) cand.push({ id: 'pts', icon: low[0].s.icon, title: `Subí ${low.length > 1 ? `${low.length} skills` : nm(low[0].s)} con puntos de skill`, gain: [`+${pl(low.reduce((t, x) => t + x.n, 0), 'nivel', 'niveles')} de skill`, ...(top.size ? ['hasta el nivel de los top'] : [])],
-skills: low.slice(0, 4).map(({ s, n }) => ({ icon: s.icon, name: nm(s), n })), ids: low.map(x => String(x.s.id)), cost: 'Solo si te quedan puntos: la ficha oficial no muestra cuántos tenés', il: 0, dmg: 0.3, sure: 'estimado', heal: 1 });
+skills: low.slice(0, 4).map(({ s, n }) => ({ icon: s.icon, name: nm(s), n })), ids: low.map(x => String(x.s.id)),
+cost: `${pl(spF - Math.max(0, spL), 'punto', 'puntos')} de skill: te quedan hasta ${spF} de los ${PTS_NOW} que da el juego (subir de nivel, misiones regionales y mazmorras selladas)`, il: 0, dmg: 0.3, sure: 'seguro', heal: 1 });
 const ar = (d.daevanion || [])[4];
 if (ar && ar.open < ar.total && il >= 2600 && kind !== 'pvp') cand.push({ id: 'ariel', icon: null, board: 1, title: 'Juntá Fragmentos de Ariel en Expedición difícil', gain: ['daño a jefes y amplificación PvE', `${pl(ar.total - ar.open, 'nodo')} por abrir`],
 cost: '100 fragmentos = 1 cristal de Ariel, hasta 30 por personaje', il: 0, dmg: 0.02, sure: 'estimado' });
