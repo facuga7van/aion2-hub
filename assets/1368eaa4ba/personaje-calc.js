@@ -55,6 +55,7 @@ export const OFFBAR = new Set(['11260000', '12260000', '13260000', '14260000', '
 const inBar = s => !!s?.acquired && (s.category === 'Passive' || !!s.equipped || OFFBAR.has(String(s.id)));
 export const useful = (s, x) => inBar(s) && (s.category === 'Passive' ? s.level : x?.base ?? s.level) > 1;
 export const BASE_CAP = 10, DAE_CAP = 4, STIG_CAP = 20;
+export const FRAG_NOW = 343;
 export const SPEC = { Active: [8, 12, 16], Dp: [5, 10, 15, 20] };
 export const SPEC_PICK = [8, 12, 20], SPEC_MIN = 10, SPEC_FEW = 3, SPEC_FREE = 0.5;
 const CC_RE = /\b(stun|seal|silenc\w*|root|knock\s?(?:down|back)|airborne|fear|sleep|paraly\w*|snare|slow|immobil\w*|stagger|petrif\w*|blind)\b/i;
@@ -380,20 +381,22 @@ const outA = out ? altOf.get(String(out.id)) : null, outS = outA?.share || 0, mi
 const of = miss?.of ? ` de ${miss.of} top` : ' % de los top', cnt = x => miss.of ? x?.k ?? 0 : Math.round((x?.share || 0) * 100), swap = !free && out;
 const keep = miss && missS && !free && !out && kept && !(sh(kept) >= miss.share - 0.25) ? `Tu elección: ${nm(kept)}. Los top usan ${nm(missS)} (${cnt(miss)}${miss.of ? ` de ${miss.of}` : ' %'})` : '';
 const frag = (a, b) => { let t = 0; for (let l = a + 1; l <= b; l++) t += l <= 5 ? 1 : l <= 10 ? 2 : l <= 15 ? 4 : 8; return t; };
+const left = FRAG_NOW - (d.skills || []).filter(s => s.category === 'Dp' && s.level > 0).reduce((t, s) => t + frag(0, Math.min(STIG_CAP, s.level)), 0);
+const fragTxt = n => `${pl(n, 'Fragmento', 'Fragmentos')} de Estigma (te quedan ~${Math.max(0, left)} de los ~${FRAG_NOW} que dio el juego hasta ahora; la mayoría, en la tienda del Abismo por PA)`;
 const stg = (d.skills || []).filter(s => s.category === 'Dp' && s.equipped && s.level > 0 && (sMain.has(String(s.id)) || myOwn(s))).map(s => {
 const own = !sMain.has(String(s.id)), tl = own ? STIG_CAP : Math.min(STIG_CAP, Math.round(sMain.get(String(s.id)).lvl || 0)), T = SPEC.Dp.find(t => t > s.level && t <= tl);
 return { s, tl, T, to: T || tl, own };
 }).filter(x => x.s.level < x.tl).sort((a, b) => a.own - b.own);
-if (stg.length) {
+if (stg.length && left > 0) {
 const fN = stg.reduce((t, x) => t + frag(x.s.level, x.to), 0), allT = stg.every(x => x.T), oneT = allT && new Set(stg.map(x => x.T)).size === 1, tls = new Set(stg.filter(x => !x.own).map(x => x.tl)), [s0] = stg;
 cand.push({ id: 'stig', icon: s0.s.icon, T: s0.T, title: stg.length > 1 ? `Subí ${stg.length} estigmas ${oneT ? `a ${s0.T}` : allT ? 'a su próxima especialización' : 'al nivel de los top'}` : s0.T ? `${nm(s0.s)} a ${s0.T}: nueva especialización` : `Subí ${nm(s0.s)} a ${s0.tl}`,
 gain: [`+${pl(stg.reduce((t, x) => t + x.to - x.s.level, 0), 'nivel', 'niveles')} de estigma`, ...(tls.size === 1 ? [`los top: ${[...tls][0]}`] : [])], skills: stg.slice(0, STIG_SLOTS).map(x => ({ icon: x.s.icon, name: nm(x.s), n: x.to - x.s.level, T: x.T })),
-cost: `${pl(fN, 'Fragmento', 'Fragmentos')} de Estigma (el juego da ~300; la mayoría, en la tienda del Abismo por PA)`, il: 0, dmg: 0.5, sure: 'seguro', heal: 1, ...(fN > 40 && !s0.T ? { adj: -15 } : {}), ...(keep ? { detail: keep, own: 'stig:' + kept.id } : {}) });
+cost: fragTxt(fN), il: 0, dmg: 0.5, sure: 'seguro', heal: 1, ...(fN > 40 && !s0.T ? { adj: -15 } : {}), ...(keep ? { detail: keep, own: 'stig:' + kept.id } : {}) });
 }
 if (miss && missS && (free || (out && !(outS >= miss.share - 0.25)))) cand.push({ id: 'stig-swap', icon: missS.icon, ...(swap ? { ch: 'stig:' + out.id } : {}),
 title: swap ? `Probá ${nm(missS)} en vez de ${nm(out)}` : free && missS.equipped ? `Subí ${nm(missS)} (la tenés en ${missS.level || 0})` : `Poné ${nm(missS)} en tus estigmas`,
 gain: [`${nm(missS)}: la suben ${cnt(miss)}${of}`, ...(swap ? [`${nm(out)} (la tenés en ${out.level}): ${cnt(outA)}${miss.of ? ` de ${miss.of}` : ' %'}`] : [])],
-cost: `${frag(missS.level || 0, Math.round(miss.lvl || STIG_CAP))} Fragmentos de Estigma para llevarla a ${Math.round(miss.lvl || STIG_CAP)} (la tenés en ${missS.level || 0})`, il: 0, dmg: 0.4, sure: 'seguro', heal: 1 });
+cost: `${frag(missS.level || 0, Math.round(miss.lvl || STIG_CAP))} Fragmentos de Estigma para llevarla a ${Math.round(miss.lvl || STIG_CAP)} (la tenés en ${missS.level || 0}; te quedan ~${Math.max(0, left)})`, il: 0, dmg: 0.4, sure: 'seguro', heal: 1 });
 const ampAll = eq.reduce((s, e) => s + 5 * Math.max(0, (items[e.slot]?.maxExceedEnchantLevel || 0) - (e.exceed || 0)), 0);
 const encIl = eq.filter(e => !isArcana(e.slot)).reduce((s, e) => s + Math.max(0, mxE(e) - en(e)), 0);
 const daeAll = (d.daevanion || []).slice(0, 4).reduce((s, b) => s + nodesOf(boards[b.id]).filter(n => !n.open).reduce((t, n) => t + (NODE_COST[n.grade] || 0), 0), 0);
