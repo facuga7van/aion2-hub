@@ -689,8 +689,8 @@ $$('#genus .s').forEach(o => o.setAttribute('aria-pressed', o === b));
 const top = Math.max(...t.top.map(o => o.pct));
 const box = $('#gslot'); box.style.setProperty('--sc', `var(--s-${t.key})`);
 box.innerHTML = `<div class="gs-h"><h3><i></i>${x.plural} · casilla ${s.n}</h3><span>${esc(t.label)} · nivel de desbloqueo ${s.openLevel}</span></div>` +
-`<ul class="gs-top">${t.top.map(o => `<li style="--w:${o.pct / top * 100}%"><b>${esc(o.label)}</b><span>hasta +${num(o.max)} · ${pct(o.pct)}%</span><i></i></li>`).join('')}</ul>` +
-`<p class="gs-meta">Puede tirar <b>${t.nStats}</b> stats distintos · <b>${pct(t.fillerPct || 0)}%</b> de las tiradas son HP/MP máx. · ` +
+`<ul class="gs-top">${t.top.map(o => `<li style="--w:${o.pct / top * 100}%"><b>${esc(gname(o, 'label'))}</b><span>hasta +${num(o.max)} · ${pct(o.pct)}%</span><i></i></li>`).join('')}</ul>` +
+`<p class="gs-meta">Puede tirar <b>${t.nStats}</b> stats distintos · <b>${pct(t.fillerPct || 0)}%</b> de las tiradas son HP/MP máx. (en nivel 10) · ` +
 (s.lock.crystals ? `Bloquearla: <b>${num(s.lock.crystals)}</b> cristales + <b>${num(s.lock.gold)}</b> de oro.` : 'Esta casilla no se bloquea.') + '</p>';
 const gg = $('#genus .gg'), one = getComputedStyle(gg).gridTemplateColumns.split(' ').length === 1;
 (one ? b.closest('.gcard') : gg).after(box);

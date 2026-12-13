@@ -474,7 +474,7 @@ ${gateHtml(+p.level || 0, +p.itemLevel || 0)}
 </header>
 <div class="pj-bld pj-bld2" id="pj-bld2"></div>
 <div class="pj-bar">
-<nav class="pj-tabs" aria-label="Vistas de la ficha">${[['equipo', 'Equipo'], ['skills', 'Skills'], ['daevanion', 'Daevanion'], ['builds', 'Builds'], ['pasos', 'Próximos pasos', 'Pasos'], ['logros', 'Logros']].map(([k, l, sh]) => `<button type="button" data-tab="${k}" aria-pressed="${k === TAB}">${sh ? `<span class="pj-tl">${l}</span><span class="pj-ts" aria-hidden="true">${sh}</span>` : l}</button>`).join('')}</nav>
+<nav class="pj-tabs" aria-label="Vistas de la ficha">${[['equipo', 'Equipo'], ['skills', 'Skills'], ['daevanion', 'Daevanion'], ['builds', 'Builds'], ['genus', 'Genus'], ['pasos', 'Próximos pasos', 'Pasos'], ['logros', 'Logros']].map(([k, l, sh]) => `<button type="button" data-tab="${k}" aria-pressed="${k === TAB}">${sh ? `<span class="pj-tl">${l}</span><span class="pj-ts" aria-hidden="true">${sh}</span>` : l}</button>`).join('')}</nav>
 <div class="pj-bld" id="pj-bld"></div>
 </div>
 <div class="pj-x" id="pj-x"></div>
@@ -525,6 +525,7 @@ for (const b of $$('.pj-tabs button')) b.setAttribute('aria-pressed', String(b.d
 const nav = $('.pj-tabs'), on = nav?.querySelector('[aria-pressed=true]');
 if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - nav.offsetLeft - 16);
 if (TAB === 'builds') { x.innerHTML = '<p class="pj-load"><span class="pj-spin" aria-hidden="true"></span>Cargando…</p>'; const c = cur; mod().then(m => { if (cur === c && TAB === 'builds') m.view(x, c, { kind: kindOf(c) }); }, () => { x.innerHTML = '<p class="tip-err">No pude cargar esta vista. Revisá la conexión y recargá la página.</p>'; }); return; }
+if (TAB === 'genus') { const c = cur; x.innerHTML = '<p class="pj-load"><span class="pj-spin" aria-hidden="true"></span>Cargando…</p>'; gnMod().then(m => m.load().then(() => { if (cur === c && TAB === 'genus') m.view(x, c, { kind: kindOf(c) }); })).catch(() => { if (cur === c && TAB === 'genus') x.innerHTML = '<p class="tip-err">No pude cargar esta vista. Revisá la conexión y recargá la página.</p>'; }); return; }
 if (TAB === 'logros') { const c = cur; lgMod().then(m => { if (cur === c && TAB === 'logros') m.view(x, c); }, () => { x.innerHTML = '<p class="tip-err">No pude cargar esta vista. Revisá la conexión y recargá la página.</p>'; }); return; }
 if (TAB === 'equipo') {
 const c = cur, cls = CLS_KEY[c.d.profile.class], go = m => { if (cur === c && TAB === 'equipo') m.gear(x, c, kindOf(c)); };
@@ -834,6 +835,8 @@ const mod = () => modP ||= import('./personaje-builds.js').then(m => { m.init({ 
 let lgP = null;
 const lgMod = () => lgP ||= import('./personaje-logros.js').then(m => { m.init({ nf, IC }); return m; }, e => { lgP = null; throw e; });
 addEventListener('storage', e => { if (cur && TAB === 'logros' && String(e.key).startsWith('hub-logros-')) paintPanel(); });
+let gnP = null;
+const gnMod = () => gnP ||= import('./personaje-genus.js').then(m => { m.init({ nf, KIND_ES }); return m; }, e => { gnP = null; throw e; });
 /* ---------- detalle de pieza (popover): líneas con su calidad y si la usan los top de tu build ---------- */
 const tip = Object.assign(document.createElement('div'), { id: 'pj-tip', className: 'pj-tip', tabIndex: -1 });
 tip.setAttribute('popover', 'auto');
