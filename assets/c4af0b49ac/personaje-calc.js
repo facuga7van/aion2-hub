@@ -58,6 +58,7 @@ export const BASE_CAP = 10, DAE_CAP = 4, STIG_CAP = 20;
 export const FRAG_NOW = 343;
 export const PTS_CUM = [0, 0, 1, 2, 3, 5, 7, 9, 13, 17, 21], PTS_NOW = 383;
 export const DAE_NOW = 416;
+export const ARIEL_NOW = 180;
 export const SPEC = { Active: [8, 12, 16], Dp: [5, 10, 15, 20] };
 export const SPEC_PICK = [8, 12, 20], SPEC_MIN = 10, SPEC_FEW = 3, SPEC_FREE = 0.5;
 const CC_RE = /\b(stun|seal|silenc\w*|root|knock\s?(?:down|back)|airborne|fear|sleep|paraly\w*|snare|slow|immobil\w*|stagger|petrif\w*|blind)\b/i;
@@ -380,8 +381,9 @@ if (low.length) cand.push({ id: 'pts', icon: low[0].s.icon, title: `Subí ${low.
 skills: low.slice(0, 4).map(({ s, n }) => ({ icon: s.icon, name: nm(s), n })), ids: low.map(x => String(x.s.id)),
 cost: `${pl(spF - Math.max(0, spL), 'punto', 'puntos')} de skill: te quedan hasta ${spF} de los ${PTS_NOW} que da el juego (subir de nivel, misiones regionales y mazmorras selladas)`, il: 0, dmg: 0.3, sure: 'seguro', heal: 1 });
 const ar = (d.daevanion || [])[4];
-if (ar && ar.open < ar.total && il >= 2600 && kind !== 'pvp') cand.push({ id: 'ariel', icon: null, board: 1, title: 'Juntá Fragmentos de Ariel en Expedición difícil', gain: ['daño a jefes y amplificación PvE', `${pl(ar.total - ar.open, 'nodo')} por abrir`],
-cost: '100 fragmentos = 1 cristal de Ariel, hasta 30 por personaje', il: 0, dmg: 0.02, sure: 'estimado' });
+const arL = ar ? ARIEL_NOW - nodesOf(boards[ar.id]).filter(n => n.open && n.type !== 'Start').reduce((t, n) => t + (NODE_COST[n.grade] || 0), 0) : 0;
+if (ar && ar.open < ar.total && arL > 0 && il >= 2600 && kind !== 'pvp') cand.push({ id: 'ariel', icon: null, board: 1, title: 'Juntá Fragmentos de Ariel en Expedición difícil', gain: ['daño a jefes y amplificación PvE', `${pl(ar.total - ar.open, 'nodo')} por abrir`],
+cost: `100 fragmentos = 1 cristal de Ariel, hasta 30 por cada Expedición difícil: te faltan hasta ${arL} de los ${ARIEL_NOW}`, il: 0, dmg: 0.02, sure: 'estimado' });
 const sMain = new Map((top.stig || []).map(x => [String(x.id), x])), myOwn = s => mine.has('stig:' + s.id);
 const myStg = (d.skills || []).filter(s => s.category === 'Dp' && s.equipped && s.level > 0), myIds = new Set(myStg.map(s => String(s.id)));
 const main = top.stig || [], last = main.length === STIG_SLOTS ? main.at(-1) : null, tie = last ? (top.stigAlt || []).filter(x => x.k === last.k) : [];
