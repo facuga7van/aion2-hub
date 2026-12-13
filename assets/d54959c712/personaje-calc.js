@@ -57,6 +57,7 @@ export const useful = (s, x) => inBar(s) && (s.category === 'Passive' ? s.level 
 export const BASE_CAP = 10, DAE_CAP = 4, STIG_CAP = 20;
 export const FRAG_NOW = 343;
 export const PTS_CUM = [0, 0, 1, 2, 3, 5, 7, 9, 13, 17, 21], PTS_NOW = 383;
+export const DAE_NOW = 416;
 export const SPEC = { Active: [8, 12, 16], Dp: [5, 10, 15, 20] };
 export const SPEC_PICK = [8, 12, 20], SPEC_MIN = 10, SPEC_FEW = 3, SPEC_FREE = 0.5;
 const CC_RE = /\b(stun|seal|silenc\w*|root|knock\s?(?:down|back)|airborne|fear|sleep|paraly\w*|snare|slow|immobil\w*|stagger|petrif\w*|blind)\b/i;
@@ -348,7 +349,8 @@ const m = n.type === 'SkillLevel' && String(n.effectList?.[0]?.desc || '').match
 if (n.type === 'SkillLevel' ? s && useful(s, parts.get(String(s.id))) : W) daeN.push({ s, board: b.name, cost: NODE_COST[n.grade] || 0 });
 }
 }
-if (daeN.length && !(kind === 'support' && top.cls)) {
+const daeL = DAE_NOW - (d.daevanion || []).slice(0, 4).reduce((t, b) => t + nodesOf(boards[b.id]).filter(n => n.open && n.type !== 'Start').reduce((u, n) => u + (NODE_COST[n.grade] || 0), 0), 0);
+if (daeN.length && daeL > 0 && !(kind === 'support' && top.cls)) {
 const per = new Map(), skN = daeN.filter(x => x.s).length;
 for (const x of daeN.filter(x => x.s)) { const k = String(x.s.id); per.set(k, [...(per.get(k) || []), x]); }
 const spec = [...per.values()].map(l => { const s = l[0].s, tl = top.get(String(s.id)) ?? 0, core = !top.size || tl >= s.level;
@@ -358,7 +360,7 @@ const pts = daeN.reduce((t, x) => t + x.cost, 0), hd = spec[0], key = spec.filte
 const kN = key.reduce((t, x) => t + x.l.length, 0), restN = skN - kN, nv = n => `+${n} nivel${n > 1 ? 'es' : ''} de skill`;
 cand.push({ id: 'dae', icon: (key[0] || hd)?.s.icon || null, board: 1, T: hd?.T, title: hd?.T ? `${nm(hd.s)} a ${hd.T}: nueva especialización` : tD ? (daeN.length > 1 ? `Abrí los ${daeN.length} nodos que abren los top` : 'Abrí el nodo que abren los top') : daeN.length > 1 ? `Abrí los ${daeN.length} nodos de skill que te faltan` : 'Abrí el nodo de skill que te falta',
 gain: [...(skN ? [kN ? nv(kN) + (restN ? ` (y ${restN} en otras skills)` : '') : nv(skN)] : []), `+${pts} de nivel de objeto`], skills: key.length ? key.map(x => ({ icon: x.s.icon, name: nm(x.s), n: x.l.length, T: x.T })) : undefined,
-cost: `${pts} cristales de Daevanion: mazmorras selladas, misiones regionales, Grietas y la tienda (Crecimiento). La ficha no muestra cuántos tenés`, il: pts, dmg: hd?.T ? 0.9 : 0.05, sure: 'seguro', heal: 1 });
+cost: daeL < pts ? `Te quedan hasta ${pl(daeL, 'cristal', 'cristales')} de Daevanion de los ${DAE_NOW} que dio el juego, y esto pide ${pts}: empezá por las skills de arriba` : `${pts} cristales de Daevanion (te quedan hasta ${daeL} de los ${DAE_NOW} que dio el juego): mazmorras selladas, misiones regionales, Grietas y la tienda (Crecimiento)`, il: pts, dmg: hd?.T ? 0.9 : 0.05, sure: 'seguro', heal: 1 });
 }
 const goal = s => {
 const x = parts.get(String(s.id));
