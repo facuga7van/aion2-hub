@@ -2,7 +2,7 @@ import {
 $, $$, esc, ico, norm, bind, fmtLeft, leftNext, store, profile, setProfile, serverList, serverName, SERVERS, SCHEDULE, FACCION, viewFaccion,
 PJ, TK, ROOT, toast, modal, announce, registerKey, lnaBlocked, LNA_MSG, setTitle, myChars, gname, galt, gclass, gameLang, on,
 } from './core.js';
-import { gateOf, ilvlOf, skillParts, skillGoal, kindGuess, plan, estilo, estOf, estSet, estPin, pinFirst, estEmpty, estMig, stations, useful, topLevels, specRecs, NODE_COST, STIG_CAP, LEVEL_CAP, isArcana, setLang } from './personaje-calc.js';
+import { gateOf, LUDRA, ilvlOf, skillParts, skillGoal, kindGuess, plan, estilo, estOf, estSet, estPin, pinFirst, estEmpty, estMig, stations, useful, topLevels, specRecs, NODE_COST, STIG_CAP, LEVEL_CAP, isArcana, setLang } from './personaje-calc.js';
 setLang(gameLang());   // nombres del juego en los textos de plan() (pasos, techo, piedras)
 const DEF_API = 'https://mora-server.tail3b8ec1.ts.net:8443';
 const API = (() => {
@@ -425,9 +425,9 @@ return id;
 }
 function savePaso() {
 if (!cur?.x || !own()) return;
-const k = kindOf(cur), P = plan(cur.d, cur.x.items, cur.x.boards, k, topSkills(cur, k), styleOf(cur, k)), g = gateOf(P.path.il);
+const k = kindOf(cur), P = plan(cur.d, cur.x.items, cur.x.boards, k, topSkills(cur, k), styleOf(cur, k)), cp = +cur.d.profile.combatPower || 0, g = gateOf(cp);
 const hid = new Set(estStored(cur.ref).no), on = pinFirst(P.steps.filter(s => !hid.has('paso:' + s.id)), pinOf(cur, k, P.steps)), s = on.find(x => x.id !== 'gear') || on[0];
-const m = store.get(PASO, {}), lk = cur.ref.k.toLowerCase(), v = { t: s?.title || '', low: !!P.low, lv: +cur.d.profile.level || 0, il: P.path.il, nx: g.next ? gname(g.next, 'short') || gname(g.next) : '', need: g.need, at: cur.d.cachedAt || 0 };
+const m = store.get(PASO, {}), lk = cur.ref.k.toLowerCase(), v = { t: s?.title || '', low: !!P.low, lv: +cur.d.profile.level || 0, il: P.path.il, cp, nx: g.next ? gname(g.next, 'short') || gname(g.next) : '', need: g.need, at: cur.d.cachedAt || 0 };
 if (JSON.stringify(m[lk]) === JSON.stringify(v)) return;
 delete m[lk];
 store.set(PASO, Object.fromEntries([...Object.entries(m), [lk, v]].slice(-8)));
@@ -465,7 +465,7 @@ ${IMG_OK.test(p.image || '') ? `<span class="pj-atm" aria-hidden="true">${img(p.
 </div>
 <div class="pj-num">
 <dl class="pj-big"><div><dt title="${esc(GL.il?.[1] || '')}">Nivel de objeto</dt><dd id="pj-il">${nf(p.itemLevel)}</dd></div><div><dt title="${esc(GL.cp?.[1] || '')}">Poder de combate</dt><dd>${nf(p.combatPower)}</dd></div></dl>
-${gateHtml(+p.level || 0, +p.itemLevel || 0)}
+${gateHtml(+p.level || 0, +p.combatPower || 0)}
 </div>
 <div class="pj-acts">
 <button type="button" class="iconbtn" id="pj-fav" aria-pressed="${fav}" aria-label="Favorito" title="Favorito (G)">${ico(fav ? 'i-star-on' : 'i-star')}</button>
@@ -494,12 +494,13 @@ rb.disabled = left > 0;
 return left > 0 ? [`Refrescar en ${fmtLeft(left)}`, now + leftNext(left)] : ['Refrescar', Infinity];
 });
 }
-function gateHtml(lv, il) {
+function gateHtml(lv, cp) {
 if (lv && lv < LEVEL_CAP) return `<p class="pj-gate"><span class="meter" aria-hidden="true"><i style="--p:${(lv / LEVEL_CAP).toFixed(3)}"></i></span><span>Nivel <b>${lv}</b> de ${LEVEL_CAP}</span></p>`;
-const g = gateOf(il), nx = g.next;
-if (!nx) return `<p class="pj-gate"><span class="meter" aria-hidden="true"><i style="--p:1"></i></span><span>${g.cur ? esc(gname(g.cur, 'short') || gname(g.cur)) : 'Todo abierto'}</span></p>`;
-const p = Math.max(0, Math.min(1, (il - g.prev) / (nx.il - g.prev)));
-return `<p class="pj-gate" title="${esc(`${gname(nx)}: pide ${nf(nx.il)} de nivel de objeto`)}"><span class="meter" aria-hidden="true"><i style="--p:${p.toFixed(3)}"></i></span><span>${esc(gname(nx, 'short') || gname(nx))} · faltan <b>${nf(g.need)}</b></span></p>`;
+if (!cp) return '<p class="pj-gate"><span class="meter" aria-hidden="true"><i style="--p:0"></i></span><span>Sin poder de combate en la ficha</span></p>';
+const g = gateOf(cp), nx = g.next;
+if (!nx) return '<p class="pj-gate"><span class="meter" aria-hidden="true"><i style="--p:1"></i></span><span>Todo abierto</span></p>';
+const p = Math.max(0, Math.min(1, (cp - g.prev) / (nx.cp - g.prev)));
+return `<p class="pj-gate" title="${esc(`${gname(nx)}: pide ${nf(nx.cp)} de poder de combate`)}"><span class="meter" aria-hidden="true"><i style="--p:${p.toFixed(3)}"></i></span><span>${esc(gname(nx, 'short') || gname(nx))} · faltan <b>${nf(g.need)}</b> de poder</span></p>`;
 }
 const KGLYPH = {
 pve: '<svg class="kg" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8 17.2 10 10 17.2 2.8 10z"/><circle cx="10" cy="10" r="1.6" fill="currentColor" stroke="none"/></svg>',
@@ -549,10 +550,12 @@ return `<div class="pj-wait" role="status"><span class="pj-spin" aria-hidden="tr
 const WAY = { Amplificación: 'amp', Encantamiento: 'enc', Arcanas: 'arc' };
 const ST_TXT = { equipo: 'Qué tan buenas son tus piezas', enc: 'El «+» de cada pieza', amp: 'La mejora extra, con piedras', arc: 'Las 5 cartas que suben skills', dae: 'Los 4 tableros base' };
 function whereHtml(P) {
-const roof = P.path.roof, g = gateOf(P.path.il), nx = g.next, y = own();
-const name = x => esc(gname(x, 'short') || gname(x));
-return !nx ? (y ? 'Ya entrás a todo el contenido que pide nivel de objeto.' : 'Ya entra a todo el contenido que pide nivel de objeto.')
-: `${g.cur?.in ? `Ya ${y ? 'entrás' : 'entra'} a <b>${esc(gname(g.cur, 'in'))}</b>. ` : ''}Para <b>${name(nx)}</b> ${y ? 'te' : 'le'} falta${g.need > 1 ? 'n' : ''} <b>${nf(g.need)}</b>: ${roof >= nx.il ? `${y ? 'te' : 'le'} alcanza mejorando lo que ${y ? 'tenés' : 'tiene'}.` : `${y ? 'vas' : 'va'} a necesitar mejor equipo.`}`;
+const cp = +cur?.d?.profile?.combatPower || 0, g = gateOf(cp), nx = g.next, y = own(), roof = P.path.roof, L = gateOf(P.path.il, LUDRA, 'il').next;
+const name = x => esc(gname(x, 'short') || gname(x)), te = y ? 'te' : 'le';
+const cpTxt = !cp ? '' : !nx ? (y ? 'Ya entrás a todo lo que pide poder de combate.' : 'Ya entra a todo lo que pide poder de combate.')
+: `${g.cur?.in ? `Ya ${y ? 'entrás' : 'entra'} a <b>${esc(gname(g.cur, 'in'))}</b>. ` : ''}Para <b>${name(nx)}</b> ${te} falta${g.need > 1 ? 'n' : ''} <b>${nf(g.need)}</b> de poder de combate. Lo suben los pasos de «Qué hacer ahora»; cuánto cada uno, no lo sabemos.`;
+const luTxt = L ? `<b>${name(L)}</b> sigue pidiendo nivel de objeto: ${te} falta${P.path.il - L.il < -1 ? 'n' : ''} <b>${nf(L.il - P.path.il)}</b>, ${roof >= L.il ? `${te} alcanza mejorando lo que ${y ? 'tenés' : 'tiene'}.` : `${y ? 'vas' : 'va'} a necesitar mejor equipo.`}` : '';
+return [cpTxt, luTxt].filter(Boolean).join(' ');
 }
 function levelHtml(lv) {
 const y = own();

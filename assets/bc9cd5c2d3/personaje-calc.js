@@ -1,20 +1,23 @@
 export const GATES = [
-{ il: 700, name: 'Expedición 1★', nameEn: 'Expedition 1★', ok: 0 },
-{ il: 1400, name: 'Expedición 2★', nameEn: 'Expedition 2★', ok: 0 },
-{ il: 1600, name: 'Trascendencia 1', nameEn: 'Transcendence 1', ok: 0 },
-{ il: 1900, name: 'Trascendencia 2', nameEn: 'Transcendence 2', ok: 0 },
-{ il: 2100, name: 'Expedición 3★', nameEn: 'Expedition 3★', ok: 0 },
-{ il: 2200, name: 'Trascendencia 3', nameEn: 'Transcendence 3', ok: 0 },
-{ il: 2500, name: 'Trascendencia 4', nameEn: 'Transcendence 4', ok: 0 },
-{ il: 2600, name: 'Cueva de Krao y Draupnir difícil', short: 'Krao y Draupnir difícil', ok: 1 },
-{ il: 2700, name: 'Cañón de Urugugu e Isla Aérea de Vakron difícil', short: 'Urugugu y Vakron difícil', ok: 1 },
-{ il: 2800, name: 'Templo de Fuego y Caverna del Cuerno Feroz difícil · Forja Abismal: Ludra (fácil y normal)', short: 'Templo de Fuego difícil y Ludra fácil', in: 'Ludra fácil', inEn: 'Ludra (Easy)', ok: 1 },
-{ il: 3000, name: 'Forja Abismal: Ludra difícil', short: 'Ludra difícil', nameEn: 'Abyssal Forge: Ludra (Hard)', shortEn: 'Ludra (Hard)', ok: 1 },
+{ cp: 40000, short: 'Krao y Draupnir normal', shortEn: 'Krao and Draupnir (Normal)', name: 'Cueva de Krao y Draupnir normal', nameEn: 'Krao Cave and Draupnir (Normal)' },
+{ cp: 60000, short: 'Urugugu y Vakron normal', shortEn: 'Urugugu and Vakron (Normal)', name: 'Cañón de Urugugu e Isla Aérea de Vakron normal · Trascendencia fase 1', nameEn: 'Urugugu Canyon and Vakron Sky Island (Normal) · Transcendence stage 1' },
+{ cp: 80000, short: 'Templo de Fuego y Cuerno Feroz normal', shortEn: 'Fire Temple and Horn Den (Normal)', name: 'Templo de Fuego y Caverna del Cuerno Feroz normal', nameEn: 'Fire Temple and Ferocious Horn Den (Normal)' },
+{ cp: 100000, short: 'Trascendencia fase 2', shortEn: 'Transcendence stage 2', name: 'Trascendencia fase 2 (Base de Investigación Deus y Arkanis Fragmentado)', nameEn: 'Transcendence stage 2 (Deus Research Base and Shattered Arkanis)' },
+{ cp: 120000, short: 'Expediciones en difícil', shortEn: 'Expeditions (Hard)', name: 'Expediciones en difícil (Krao, Draupnir, Urugugu, Vakron, Templo de Fuego y Cuerno Feroz)', nameEn: 'Expeditions (Hard): Krao, Draupnir, Urugugu, Vakron, Fire Temple and Horn Den' },
+{ cp: 180000, short: 'Cuna de la Nada', shortEn: 'Cradle of Nihility', name: 'Cuna de la Nada · Templo Divino de Vida Hundido fase 1', nameEn: 'Cradle of Nihility · Submerged Life Temple stage 1', in: 'Cuna de la Nada', inEn: 'Cradle of Nihility' },
+{ cp: 210000, short: 'Templo Hundido fase 2', shortEn: 'Submerged Temple stage 2', name: 'Templo Divino de Vida Hundido fase 2', nameEn: 'Submerged Life Temple stage 2', in: 'Templo Hundido fase 2', inEn: 'Submerged Temple stage 2' },
+{ cp: 220000, short: 'Cuna de la Nada difícil', shortEn: 'Cradle of Nihility (Hard)', name: 'Cuna de la Nada difícil', nameEn: 'Cradle of Nihility (Hard)', in: 'Cuna de la Nada difícil', inEn: 'Cradle of Nihility (Hard)' },
+{ cp: 240000, short: 'Templo Hundido fase 3', shortEn: 'Submerged Temple stage 3', name: 'Templo Divino de Vida Hundido fase 3', nameEn: 'Submerged Life Temple stage 3', in: 'Templo Hundido fase 3', inEn: 'Submerged Temple stage 3' },
 ];
-export function gateOf(il) {
-const met = GATES.filter(g => il >= g.il), next = GATES.find(g => il < g.il) || null;
-return { cur: met.at(-1) || null, next, need: next ? next.il - il : 0, prev: met.at(-1)?.il ?? 0 };
+export const LUDRA = [
+{ il: 2800, short: 'Ludra fácil', shortEn: 'Ludra (Easy)', name: 'Forja Abismal: Ludra (fácil y normal)', nameEn: 'Abyssal Forge: Ludra (Easy and Normal)' },
+{ il: 3000, short: 'Ludra difícil', shortEn: 'Ludra (Hard)', name: 'Forja Abismal: Ludra difícil', nameEn: 'Abyssal Forge: Ludra (Hard)' },
+];
+export function gateOf(v, list = GATES, key = 'cp') {
+const met = list.filter(g => v >= g[key]), next = list.find(g => v < g[key]) || null;
+return { cur: met.at(-1) || null, next, need: next ? next[key] - v : 0, prev: met.at(-1)?.[key] ?? 0 };
 }
+const LOW_IL = 1600;
 const MS = { Common: 1, Rare: 2, Epic: 2, Legend: 3, Mythic: 3, Unique: 4, Special: 6 };
 const GS = { Common: 1, Rare: 3, Epic: 5, Legend: 5, Mythic: 9, Unique: 10, Special: 13 };
 export const NODE_COST = { Common: 1, Rare: 2, Legend: 3, Unique: 4 };
@@ -308,7 +311,7 @@ const my = arcCode(e?.icon), s = mine.has('arc:' + c) ? my : setCode(top.arc?.[c
 return { i, e, it, n: 80 - (e ? it.level + en(e) : 0), to: nm(S ? { name: `${ARC_N[i][0]} de ${S.name.toLowerCase()}`, nameEn: `${ARC_N[i][1]} of ${S.nameEn}` } : { name: ARC_N[i][0], nameEn: ARC_N[i][1] }) };
 }).filter(Boolean).sort((a, b) => b.n - a.n);
 if (aUp.length) {
-const aIl = aUp.reduce((t, x) => t + x.n, 0), fst = aUp.slice(0, Math.min(3, aUp.length - 1)), lowT = il < GATES.find(g => g.name === 'Trascendencia 1').il;
+const aIl = aUp.reduce((t, x) => t + x.n, 0), fst = aUp.slice(0, Math.min(3, aUp.length - 1)), lowT = il < LOW_IL;
 cand.push({ id: 'arc-grade', icon: aUp.find(x => x.e)?.e.icon || null, title: `Conseguí ${aUp.length > 1 ? `${aUp.length} Arcanas Únicas` : 'una Arcana Única'}`,
 gain: [`+${aIl} de nivel de objeto`, ...(fst.length ? [`empezá por ${list(fst.map(x => x.to))}`] : []), ...(lowT ? ['las Únicas salen desde la 3.ª etapa de Trascendencia (~1.600 de nivel de objeto)'] : [])],
 cost: 'Mazmorras de Trascendencia (Única desde la 3.ª etapa) o Transmutación con Cristales misteriosos (de extraer cartas que sobran; una guía: 2 M de kinah y 5 cristales la Única)',

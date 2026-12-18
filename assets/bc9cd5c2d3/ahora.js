@@ -77,7 +77,7 @@ html.dataset.paso = s?.t ? '1' : '0';
 if (!c) { box.innerHTML = '<p class="ps-0"><a href="personaje/">Cargá tu personaje</a> y te digo qué mejorar primero.</p>'; return; }
 const href = `personaje/#${c.pj.k.split('/').map(encodeURIComponent).join('/')}`, fi = `<a class="w-sub" href="${href}">Ficha de ${esc(c.pj.n)}</a>`;
 if (!s) { box.innerHTML = `<p class="ps-0"><a href="${href}">Abrí la ficha de ${esc(c.pj.n)}</a> para ver tu próximo paso.</p>`; return; }
-const where = s.low ? `Nivel <b>${s.lv}</b> de 45` : `Nivel de objeto <b>${nf(s.il)}</b>${s.nx ? ` · para ${esc(s.nx)} te falta${s.need > 1 ? 'n' : ''} <b>${nf(s.need)}</b>` : ''}`;
+const where = s.low ? `Nivel <b>${s.lv}</b> de 45` : s.cp ? `Poder de combate <b>${nf(s.cp)}</b>${s.nx ? ` · para ${esc(s.nx)} te falta${s.need > 1 ? 'n' : ''} <b>${nf(s.need)}</b>` : ''}` : `Nivel de objeto <b>${nf(s.il)}</b>${s.nx ? ` · para ${esc(s.nx)} te falta${s.need > 1 ? 'n' : ''} <b>${nf(s.need)}</b>` : ''}`;
 const ago = s.at ? `<small class="ps-ago"> · según tu ficha de ${agoTxt(s.at)}</small>` : '';
 box.innerHTML = s.t ? `<div class="w-h"><h2>Tu próximo paso</h2>${fi}</div><p class="ps-t">${esc(s.t)}</p><p class="ps-w">${where}${ago}</p>`
 : `<p class="ps-0">${where} · ${fi}${ago}</p>`;
