@@ -36,7 +36,7 @@ A las 10:30 y 22:30, hora del servidor. Jefe de campo del Abismo.
 
 ### ¿Cuándo es el asedio de artefactos?
 
-Los jueves y sábados a las 21:00. La facción ganadora accede al Corredor del Abismo. A las 21:30 salen los jefes de artefacto: Ejecutante Kaira, Ejecutante Argo y Ejecutante Tamasa, en Reshanta inferior. El Señor guardián Nahma sale los viernes y domingos a las 21:00.
+Los jueves y sábados a las 21:00. Desde Season 2 cada corredor capturado da 2 llaves (1 si se pierde) para los cofres del Corredor del Abismo; se entra desde tu fortaleza, 5 min. A las 21:30 salen los jefes de artefacto: Ejecutante Kaira, Ejecutante Argo y Ejecutante Tamasa, en Reshanta inferior. El Señor guardián Nahma sale los viernes y domingos a las 21:00.
 
 ### ¿Hay que instalar algo o crear una cuenta?
 
@@ -60,7 +60,7 @@ Checklist de tareas diarias y semanales de Aion 2 para cada uno de tus personaje
 
 ### ¿Qué hay que hacer todos los días en Aion 2?
 
-Las diarias que lleva la Bitácora: Festival de Shugo: 3 llaves por día, se guardan hasta 12; Invasión dimensional: 1 llave por día, se guardan hasta 7; Pesadilla: 2 intentos por día, se guardan hasta 14; Energía de Odyle: 15 cada 3 h, tope 560 (840 con suscripción); Grieta espaciotemporal: portal de 10 min cada 3 h; Rey Espíritu Agro: 10:30 y 22:30, Abismo.
+Las diarias que lleva la Bitácora: Festival de Shugo: 2 llaves por día, se guardan hasta 12; Invasión dimensional: 1 llave por día, se guardan hasta 7; Pesadilla: 2 intentos por día, se guardan hasta 14; Energía de Odyle: 15 cada 3 h, tope 560 (840 con suscripción); Grieta espaciotemporal: portal de 10 min cada 3 h; Rey Espíritu Agro: 10:30 y 22:30, Abismo.
 
 ### ¿Qué tareas semanales hay en Aion 2?
 
@@ -80,7 +80,7 @@ Escribí su nombre (de 2 a 16 letras o números) y elegí la región: aparece su
 
 ### ¿Qué builds usan los mejores de cada clase?
 
-Para cada clase (Gladiador, Templario, Arquero, Asesino, Hechicero, Espiritualista, Clérigo y Cantor) la Bitácora junta las builds de la comunidad más votadas de Global y te muestra qué piezas, líneas, skills y estigmas se repiten, al lado de las tuyas.
+Para cada clase (Gladiador, Templario, Arquero, Asesino, Hechicero, Espiritualista, Clérigo, Cantor y Luchador) la Bitácora junta las builds de la comunidad más votadas de Global y te muestra qué piezas, líneas, skills y estigmas se repiten, al lado de las tuyas.
 
 ## Pets
 
