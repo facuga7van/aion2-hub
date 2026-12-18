@@ -313,8 +313,8 @@ return { i, e, it, n: 80 - (e ? it.level + en(e) : 0), to: nm(S ? { name: `${ARC
 if (aUp.length) {
 const aIl = aUp.reduce((t, x) => t + x.n, 0), fst = aUp.slice(0, Math.min(3, aUp.length - 1)), lowT = il < LOW_IL;
 cand.push({ id: 'arc-grade', icon: aUp.find(x => x.e)?.e.icon || null, title: `Conseguí ${aUp.length > 1 ? `${aUp.length} Arcanas Únicas` : 'una Arcana Única'}`,
-gain: [`+${aIl} de nivel de objeto`, ...(fst.length ? [`empezá por ${list(fst.map(x => x.to))}`] : []), ...(lowT ? ['las Únicas salen desde la 3.ª etapa de Trascendencia (~1.600 de nivel de objeto)'] : [])],
-cost: 'Mazmorras de Trascendencia (Única desde la 3.ª etapa) o Transmutación con Cristales misteriosos (de extraer cartas que sobran; una guía: 2 M de kinah y 5 cristales la Única)',
+gain: [`+${aIl} de nivel de objeto`, ...(fst.length ? [`empezá por ${list(fst.map(x => x.to))}`] : []), ...(lowT ? ['las Únicas salen de la Trascendencia (en qué fase, sin confirmar en Season 2)'] : [])],
+cost: 'Mazmorras de Trascendencia (fase de la Única sin confirmar en Season 2) o Transmutación con Cristales misteriosos (de extraer cartas que sobran; una guía: 2 M de kinah y 5 cristales la Única)',
 detail: aUp.map(x => `${x.e ? `${nm(x.it)} ${GR_F[x.it.grade] || x.it.grade} +${en(x.e)}` : `${nm({ name: ARC_N[x.i][0], nameEn: ARC_N[x.i][1] })} vacía`} → ${x.to} Única (+${x.n})`).join(' · '),
 il: aIl, dmg: 0.1, sure: 'estimado', ...(lowT ? { adj: -20 } : {}) });
 }
@@ -471,7 +471,7 @@ const base = (d.daevanion || []).slice(0, 4).flatMap(b => nodesOf(boards[b.id]).
 const lv = nonArc.filter(e => e.slot <= 19 && items[e.slot].maxExceedEnchantLevel);
 const avg = lv.length ? Math.round(lv.reduce((s, e) => s + items[e.slot].level, 0) / lv.length) : 0;
 return [
-{ k: 'equipo', t: 'Equipo', v: avg, of: 102, txt: `nivel base promedio ${avg}`, tip: 'El mejor equipo de hoy llega a 102 (Forja Abismal: Ludra y crafteo brillante)' },
+{ k: 'equipo', t: 'Equipo', v: avg, of: 126, txt: `nivel base promedio ${avg}`, tip: 'El mejor equipo de hoy llega a 126 (Season 2: Épico resplandeciente, por fabricación). Si tu barra bajó, es porque subió el techo, no porque tus piezas empeoraron.' },
 { k: 'enc', t: 'Encantamiento', v: nonArc.reduce((s, e) => s + (e.enchant || 0), 0), of: nonArc.reduce((s, e) => s + (items[e.slot].maxEnchantLevel || 0), 0) },
 { k: 'amp', t: 'Amplificación', v: sum(e => items[e.slot].maxExceedEnchantLevel ? e.exceed || 0 : 0), of: sum(e => items[e.slot].maxExceedEnchantLevel || 0) },
 { k: 'arc', t: 'Arcanas', v: arc.reduce((s, e) => s + (e.enchant || 0), 0), of: arc.reduce((s, e) => s + (items[e.slot].maxEnchantLevel || 0), 0) },
