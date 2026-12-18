@@ -438,17 +438,22 @@ const st = !e ? `<small class="ar-st want">poné ${esc(cardNm(i, R.r[i]))}</smal
 return `<li class="ar-c${d && !ch ? ' d' : ''}${e ? '' : ' empty'}"><span class="ic s64 ${e ? X.gcls(e.grade) : ''}">${e ? X.img(e.icon, 64) : gi(arcIco(c, ARC_SET[R.r[i]].nameEn), 64)}${e?.enchant ? `<b>+${e.enchant}</b>` : ''}</span>
 <span class="ar-n">${esc(gname({ name: lb, nameEn: ARC_EN[c][0] }))}<small>${e && x ? esc(setNm(x)) : 'vacía'}</small></span>${st}${d && !ch ? X.estBtn('arc:' + c, 'si', 'Es mi elección', 'ar-es') : ch ? X.estBtn('arc:' + c, 'no', 'Sugerime lo de los top', 'ar-es') : ''}</li>`;
 };
-const libra = `<li class="ar-c${lb ? '' : ' empty'}"><span class="ic s64 ${lb ? X.gcls(lb.grade) : ''}">${lb ? X.img(lb.icon, 64) : gi(arcIco('libra'), 64)}${lb?.enchant ? `<b>+${lb.enchant}</b>` : ''}</span>
-<span class="ar-n">${esc(gname({ name: 'Balanza', nameEn: 'Scales' }))}<small>${lb && lx ? esc(setNm(lx)) : 'vacía'}</small></span>${lb ? '' : '<small class="ar-st">solo de los sets nuevos</small>'}</li>`;
+const LA = (T.arcana?.libra || []).filter(x => setCode(x.set)), lw = LA.reduce((t, x) => t + x.k, 0), lt = LA[0], ltc = setCode(lt?.set);
+const showL = !!lb || (T.n > 0 && lw * 2 >= T.n);
+const lst = !lt ? '' : !lb ? `la llevan ${lw} de ${T.n} top; la más usada, ${esc(setNm(ltc))} (${lt.k})`
+: lx === ltc ? `${ico('i-check')}la más usada entre los top (${lt.k} de ${T.n})`
+: `vale igual · los top se reparten: ${esc(LA.map(x => `${setNm(setCode(x.set))} ${x.k}`).join(', '))}`;
+const libra = `<li class="ar-c${lb ? '' : ' empty'}"><span class="ic s64 ${lb ? X.gcls(lb.grade) : ''}">${lb ? X.img(lb.icon, 64) : gi(arcIco('libra', lt?.set), 64)}${lb?.enchant ? `<b>+${lb.enchant}</b>` : ''}</span>
+<span class="ar-n">${esc(gname({ name: 'Balanza', nameEn: 'Scales' }))}<small>${lb && lx ? esc(setNm(lx)) : 'vacía'}</small></span>${lst ? `<small class="ar-st${lb && lx === ltc ? ' ok' : ''}">${lst}</small>` : ''}</li>`;
 const sets = ['V', 'M', ...['C', 'P', 'I'].filter(x => cnt(x) || need(x))];
 const lad = s => { const n = cnt(s), w = need(s), S = ARC_SET[s];
 return `<div class="ar-set"><p class="ar-sn"><b>${esc(gname({ name: S.full, nameEn: S.fullEn }))}</b><span class="pips" role="img" aria-label="Tenés ${n} de ${S.name.toLowerCase()}">${(s === 'V' || s === 'M' ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 5]).map(j => `<i${j < n ? ' class="on"' : ''}></i>`).join('')}</span><small>tenés ${n}</small></p>
 <ul>${[2, 4].map(t => `<li class="${w >= t ? 'want' : ''}${n >= t ? ' have' : ''}"><span class="ar-t">${t} cartas</span><span>${esc(gname({ name: S.b[t][0], nameEn: S.b[t][1] }))}</span>${n >= t ? `<small class="ok">${ico('i-check')}lo tenés</small>` : w >= t ? `<small>el de los top</small>` : '<small></small>'}</li>`).join('')}</ul></div>`; };
 return `<section class="ar" aria-labelledby="ar-h"><h3 class="pj-sh3" id="ar-h">Arcanas</h3>
-<p class="pj-vd ar-vd${done ? ' done' : ''}">${head}</p><p class="ar-sub">${sub}</p>
-<ol class="ar-cs">${ARC.map(card).join('')}${lb ? libra : ''}</ol>
+<p class="pj-vd ar-vd${done ? ' done' : ''}">${head}</p><p class="ar-sub">${sub}</p>${!lb && showL ? `<p class="ar-sub">Balanza sin equipar: ${lw} de ${T.n} top ya la llevan.</p>` : ''}
+<ol class="ar-cs">${ARC.map(card).join('')}${showL ? libra : ''}</ol>
 <div class="ar-lad">${sets.map(lad).join('')}</div>
-<p class="ar-note">Los bonos se activan con 2 y con 4 cartas del mismo set: 3 dan el de 2 y 5 el de 4. Las líneas de skill de cada carta no dependen del set: tocá la carta arriba para ver cuáles llevan los top.</p></section>`;
+<p class="ar-note">Los bonos se activan con 2 y con 4 cartas del mismo set: 3 dan el de 2 y 5 el de 4. Las líneas de skill de cada carta no dependen del set: tocá la carta arriba para ver cuáles llevan los top.${showL ? ' La Balanza sola no da bono de set: se lleva por sus stats.' : ''}</p></section>`;
 }
 export function gear(el, cur, kind) {
 if (LAST !== cur.ref.k) { SEL = null; LAST = cur.ref.k; }
